@@ -330,7 +330,15 @@
     "launcher_opening": "Wertpapier öffnen und Kursverlauf anfordern…",
     "launcher_search_error": "Dieses Listing konnte nicht geöffnet werden. Anbieterzugang, Börse und Währung prüfen und erneut versuchen.",
     "launcher_no_market_results": "Keine weiteren Marktergebnisse.",
-    "launcher_market_error": "Marktsuche nicht verfügbar. Gespeicherte Wertpapiere sind weiterhin verfügbar."
+    "launcher_market_error": "Marktsuche nicht verfügbar. Gespeicherte Wertpapiere sind weiterhin verfügbar.",
+    "launcher_in_portfolio": "In Ihrem Portfolio",
+    "launcher_price_only": "Nur Kursverlauf",
+    "launcher_possible_match": "Mögliche Übereinstimmung im Portfolio",
+    "launcher_match_description": "Die Börsendaten unterscheiden sich von einem gespeicherten Wertpapier. Öffnen Sie es oder bestätigen Sie eine separate Notierung.",
+    "launcher_use_saved": "Gespeichertes Wertpapier öffnen",
+    "launcher_keep_separate": "Gewählte Notierung separat halten",
+    "launcher_no_position": "Keine Position",
+    "launcher_no_description": "Von diesem Anbieter ist keine Beschreibung verfügbar."
   },
   "app_name": "Wealthfolio",
   "deselect_all": "Alle abwählen",

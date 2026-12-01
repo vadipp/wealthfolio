@@ -203,3 +203,22 @@ describe("launcher security selection", () => {
     expect(syncMarketData).not.toHaveBeenCalled();
   });
 });
+
+it("does not create another same-currency listing until the conflict is explicitly resolved", async () => {
+  vi.mocked(getAssets).mockResolvedValue([{ ...asset, instrumentExchangeMic: "XNAS" }]);
+  await expect(openLauncherSecurity(result)).rejects.toThrow("security_identity_review_required");
+  expect(createAsset).not.toHaveBeenCalled();
+  await openLauncherSecurity(result, () => true, undefined, true);
+  expect(createAsset).toHaveBeenCalledOnce();
+});
+
+it("reuses a saved explicit provider identity without rewriting its metadata or listing", async () => {
+  const saved = {
+    ...asset,
+    instrumentExchangeMic: "XNAS",
+    providerConfig: { overrides: { YAHOO: { type: "equity_symbol", symbol: "DEMO.TO" } } },
+  };
+  vi.mocked(getAssets).mockResolvedValue([saved]);
+  expect(await openLauncherSecurity(result)).toEqual(saved);
+  expect(createAsset).not.toHaveBeenCalled();
+});

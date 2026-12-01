@@ -331,7 +331,15 @@
     "launcher_opening": "증권을 열고 가격 기록 요청 중…",
     "launcher_search_error": "이 종목을 열 수 없습니다. 제공업체 접근, 거래소와 통화를 확인하고 다시 시도하세요.",
     "launcher_no_market_results": "추가 시장 결과가 없습니다.",
-    "launcher_market_error": "시장 검색을 사용할 수 없습니다. 저장된 증권은 계속 사용할 수 있습니다."
+    "launcher_market_error": "시장 검색을 사용할 수 없습니다. 저장된 증권은 계속 사용할 수 있습니다.",
+    "launcher_in_portfolio": "내 포트폴리오",
+    "launcher_price_only": "가격 기록만",
+    "launcher_possible_match": "포트폴리오의 일치 후보",
+    "launcher_match_description": "저장된 종목과 상장 정보가 다릅니다. 저장된 종목을 열거나 별도 상장 종목임을 확인하세요.",
+    "launcher_use_saved": "저장된 종목 열기",
+    "launcher_keep_separate": "선택한 상장 종목을 별도로 유지",
+    "launcher_no_position": "보유 없음",
+    "launcher_no_description": "이 제공업체의 설명이 없습니다."
   },
   "globalEvents": {
     "syncingMarket": "시장 데이터 동기화 중...",

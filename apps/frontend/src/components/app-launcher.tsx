@@ -12,6 +12,7 @@ import {
 } from "@/hooks/use-calculate-portfolio";
 import { useHoldings } from "@/hooks/use-holdings";
 import { useAssets } from "@/pages/asset/hooks/use-assets";
+import { matchLauncherSecurity } from "./launcher-security-identity";
 import { useLauncherSecuritySearch } from "./use-launcher-security-search";
 import { useNameComparator } from "@/hooks/use-name-comparator";
 import { usePersistentState } from "@/hooks/use-persistent-state";
@@ -24,6 +25,7 @@ import { useNavigation } from "@/pages/layouts/navigation/app-navigation";
 import { resolveNavigationIcon } from "@/pages/layouts/navigation/navigation-icons";
 import { useNavigationMode } from "@/pages/layouts/navigation/navigation-mode-context";
 import {
+  Button,
   Command,
   CommandDialog,
   CommandEmpty,
@@ -38,7 +40,14 @@ import {
   SheetTitle,
   Spinner,
 } from "@wealthfolio/ui";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -88,7 +97,10 @@ export function AppLauncher() {
   const navigation = useNavigation();
   const { isEnabled: spendingEnabled } = useSpendingSettings();
   const { accounts, isLoading: isAccountsLoading } = useAccounts();
-  const { holdings, isLoading: isHoldingsLoading } = useHoldings({ type: "all" });
+  const { holdings, isLoading: isHoldingsLoading } = useHoldings(
+    { type: "all" },
+    { includeClosed: true },
+  );
   const { isBalanceHidden, toggleBalanceVisibility } = useBalancePrivacy();
   const { updateSettings } = useSettingsContext();
   const { mutate: updatePortfolio, isPending: isUpdatingPortfolio } = useUpdatePortfolioMutation();
@@ -710,18 +722,48 @@ export function AppLauncher() {
     ...filteredSecurities.map((asset) => asset.id),
   ]);
   // Provider aliases can match a saved asset even when its display code does not.
-  const providerResults = securitySearch.results.filter(
-    (result) => !result.existingAssetId || !visibleSavedIds.has(result.existingAssetId),
-  );
+  const displayedSecurityIds = new Set(visibleSavedIds);
+  const providerResults = securitySearch.results
+    .map((result) => {
+      if (result.existingAssetId) return result;
+      const match = matchLauncherSecurity(result, assets).exact;
+      return match ? { ...result, existingAssetId: match.id } : result;
+    })
+    .filter((result) => {
+      if (!result.existingAssetId) return true;
+      if (displayedSecurityIds.has(result.existingAssetId)) return false;
+      displayedSecurityIds.add(result.existingAssetId);
+      return true;
+    });
 
   // Filter recent items based on search (only show when searching or when no search)
-  const recentLabel = (item: RecentItem) =>
-    item.type === "action"
-      ? (actionItems.find((action) => action.href === item.id)?.label ?? item.label)
+  const recentLabel = (item: RecentItem) => {
+    if (item.type === "action")
+      return actionItems.find((action) => action.href === item.id)?.label ?? item.label;
+    const asset =
+      item.type === "holding" ? assets.find((asset) => asset.id === item.id) : undefined;
+    return asset
+      ? [
+          asset.displayCode || asset.instrumentSymbol,
+          asset.name,
+          asset.instrumentExchangeMic,
+          asset.quoteCcy,
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : item.label;
+  };
   // Lists saved when more were kept are cut to the current limit.
   const latestRecent = recentItems.slice(0, MAX_RECENT_ITEMS);
   const filteredRecent = latestRecent.filter((item) => {
+    if (searchLower && item.type === "holding" && displayedSecurityIds.has(item.id)) return false;
+    if (
+      item.type === "holding" &&
+      !isAssetsLoading &&
+      !isAssetsError &&
+      !assets.some((asset) => asset.id === item.id)
+    )
+      return false;
     if (!searchLower) return true;
     return recentLabel(item).toLowerCase().includes(searchLower);
   });
@@ -767,6 +809,11 @@ export function AppLauncher() {
     );
   };
 
+  const handleReviewKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    // cmdk handles Enter on its whole container; review buttons own their choice.
+    if (event.key === "Enter" || event.key.startsWith("Arrow")) event.stopPropagation();
+  };
+
   const commandContent = (
     <>
       <CommandInput
@@ -785,6 +832,56 @@ export function AppLauncher() {
           <p role="alert">{t("common:component.launcher_market_error")}</p>
         )}
       </div>
+      {securitySearch.review && (
+        <div
+          role="region"
+          aria-label={t("common:component.launcher_possible_match")}
+          className="border-warning-subtle bg-warning-subtle text-warning-subtle-foreground mx-4 my-2 max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto rounded-lg border p-3 text-sm"
+        >
+          <p className="font-medium">{t("common:component.launcher_possible_match")}</p>
+          <p>{t("common:component.launcher_match_description")}</p>
+          <p>
+            {securitySearch.review.result.symbol} ·{" "}
+            {securitySearch.review.result.canonicalExchangeMic ||
+              securitySearch.review.result.exchangeMic}{" "}
+            · {securitySearch.review.result.currency}
+          </p>
+          {securitySearch.review.candidates.map((asset) => (
+            <Button
+              key={asset.id}
+              onKeyDown={handleReviewKeyDown}
+              variant="outline"
+              className="h-auto w-full justify-start text-start whitespace-normal"
+              onClick={() => void securitySearch.resolveReview(asset)}
+            >
+              {t("common:component.launcher_use_saved")} ·{" "}
+              {t(
+                holdingOptions.some((holding) => holding.id === asset.id)
+                  ? "common:component.launcher_in_portfolio"
+                  : "common:component.launcher_price_only",
+              )}{" "}
+              · {asset.displayCode || asset.instrumentSymbol} · {asset.name} ·{" "}
+              {asset.instrumentExchangeMic} · {asset.quoteCcy}
+            </Button>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onKeyDown={handleReviewKeyDown}
+              onClick={() => void securitySearch.resolveReview()}
+            >
+              {t("common:component.launcher_keep_separate")}
+            </Button>
+            <Button
+              variant="ghost"
+              onKeyDown={handleReviewKeyDown}
+              onClick={securitySearch.cancelReview}
+            >
+              {t("common:cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
       <CommandList
         className={cn(
           "flex-1",
@@ -820,7 +917,13 @@ export function AppLauncher() {
                   {getRecentIcon()}
                   <span className="font-medium">{recentLabel(item)}</span>
                   <span className="text-muted-foreground ms-auto text-xs capitalize">
-                    {item.type}
+                    {item.type === "holding"
+                      ? t(
+                          holdingOptions.some((holding) => holding.id === item.id)
+                            ? "common:component.launcher_in_portfolio"
+                            : "common:component.launcher_price_only",
+                        )
+                      : item.type}
                   </span>
                 </CommandItem>
               );
@@ -858,6 +961,7 @@ export function AppLauncher() {
                     <span className="text-muted-foreground ms-2 truncate">{holding.name}</span>
                   ) : null}
                   <span className="text-muted-foreground ms-auto text-xs">
+                    <span className="block">{t("common:component.launcher_in_portfolio")}</span>
                     {holding.exchangeMic} · {holding.currency}
                   </span>
                 </CommandItem>
@@ -895,6 +999,7 @@ export function AppLauncher() {
                 </span>
                 <span className="text-muted-foreground truncate">{asset.name}</span>
                 <span className="text-muted-foreground ms-auto text-xs">
+                  <span className="block">{t("common:component.launcher_price_only")}</span>
                   {asset.instrumentExchangeMic} · {asset.quoteCcy}
                 </span>
               </CommandItem>
@@ -928,6 +1033,13 @@ export function AppLauncher() {
                   {result.longName || result.shortName}
                 </span>
                 <span className="text-muted-foreground ms-auto text-end text-xs">
+                  <span className="block">
+                    {t(
+                      holdingOptions.some((holding) => holding.id === result.existingAssetId)
+                        ? "common:component.launcher_in_portfolio"
+                        : "common:component.launcher_price_only",
+                    )}
+                  </span>
                   {result.canonicalExchangeMic ||
                     result.exchangeMic ||
                     result.exchangeName ||

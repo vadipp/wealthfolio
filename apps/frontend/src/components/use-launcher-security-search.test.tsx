@@ -109,3 +109,42 @@ it("retains a useful search error without exposing stale results", async () => {
   await waitFor(() => expect(hook.current.isError).toBe(true));
   expect(hook.current.results).toEqual([]);
 });
+
+it("requires a separate explicit choice before creating an uncertain listing", async () => {
+  const { LauncherSecurityConflict } = await import("./launcher-security-identity");
+  const saved = { id: "synthetic-saved", displayCode: "DEMO" } as Asset;
+  vi.mocked(openLauncherSecurity).mockRejectedValueOnce(new LauncherSecurityConflict([saved]));
+  const onOpen = vi.fn();
+  const { result: hook } = renderHook(() => useLauncherSecuritySearch(true, "DEMO"), {
+    wrapper: Wrapper,
+  });
+  await act(() => hook.current.select(result, onOpen));
+  expect(hook.current.review?.candidates).toEqual([saved]);
+  expect(onOpen).not.toHaveBeenCalled();
+  vi.mocked(openLauncherSecurity).mockResolvedValue(saved);
+  await act(() => hook.current.resolveReview());
+  expect(openLauncherSecurity).toHaveBeenLastCalledWith(
+    result,
+    expect.any(Function),
+    expect.any(Function),
+    true,
+  );
+  expect(onOpen).toHaveBeenCalledOnce();
+});
+
+it("clears identity review when the query changes and cannot act on the old result", async () => {
+  const { LauncherSecurityConflict } = await import("./launcher-security-identity");
+  vi.mocked(openLauncherSecurity).mockRejectedValueOnce(
+    new LauncherSecurityConflict([{ id: "synthetic" } as Asset]),
+  );
+  const { result: hook, rerender } = renderHook(
+    ({ query }) => useLauncherSecuritySearch(true, query),
+    { wrapper: Wrapper, initialProps: { query: "OLD" } },
+  );
+  await act(() => hook.current.select(result, vi.fn()));
+  expect(hook.current.review).not.toBeNull();
+  rerender({ query: "NEW" });
+  expect(hook.current.review).toBeNull();
+  await act(() => hook.current.resolveReview());
+  expect(openLauncherSecurity).toHaveBeenCalledTimes(1);
+});

@@ -2,6 +2,8 @@
 import {
   isTauri,
   listenAssetClassificationsChanged,
+  listenAssetEnrichmentStart,
+  listenAssetEnrichmentComplete,
   listenBrokerSyncComplete,
   listenBrokerSyncError,
   listenDatabaseRestored,
@@ -105,7 +107,13 @@ const useGlobalEventListener = () => {
       // Quote-only updates (including unowned securities) need not rebuild a
       // portfolio. Refresh prices when their background fetch actually finishes.
       for (const key of [QueryKeys.QUOTE_HISTORY, QueryKeys.LATEST_QUOTES, QueryKeys.ASSET_DATA]) {
-        void queryClientRef.current.invalidateQueries({ queryKey: [key] });
+        const client = queryClientRef.current;
+        const filter = { queryKey: [key] };
+        // An initial read has no cached data, so invalidateQueries alone can
+        // reuse its pre-sync promise and accept an empty response after this event.
+        void client.cancelQueries(filter).then(() => {
+          if (isMounted) return client.invalidateQueries(filter);
+        });
       }
       const failed_syncs = getSyncFailures(event.payload);
       const skipped_reasons = getSyncSkips(event.payload);
@@ -250,6 +258,17 @@ const useGlobalEventListener = () => {
       toast.success(translationRef.current("common:globalEvents.databaseRestored"), {
         description: translationRef.current("common:globalEvents.databaseRestoredDescription"),
       });
+    };
+
+    const handleAssetEnrichmentComplete = () => {
+      for (const key of [QueryKeys.ASSET_DATA, QueryKeys.ASSETS]) {
+        const client = queryClientRef.current;
+        const filter = { queryKey: [key] };
+        void client.cancelQueries(filter).then(() => {
+          if (isMounted) return client.invalidateQueries(filter);
+        });
+      }
+      if (syncContextRef.current?.status === "enriching-assets") syncContextRef.current.setIdle();
     };
 
     const handleAssetClassificationsChanged = (event: {
@@ -402,6 +421,11 @@ const useGlobalEventListener = () => {
             handlePortfolioUpdateError(event.payload);
           }),
         ],
+        [
+          "asset-enrichment-start",
+          listenAssetEnrichmentStart(() => syncContextRef.current?.setEnrichingAssets()),
+        ],
+        ["asset-enrichment-complete", listenAssetEnrichmentComplete(handleAssetEnrichmentComplete)],
         ["market-sync-start", listenMarketSyncStart(handleMarketSyncStart)],
         ["market-sync-complete", listenMarketSyncComplete(handleMarketSyncComplete)],
         ["market-sync-error", listenMarketSyncError(handleMarketSyncError)],

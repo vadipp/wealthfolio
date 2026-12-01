@@ -172,6 +172,12 @@ export const listenDeviceSyncRestore = <T>(handler: EventCallback<T>): Promise<U
   return portfolioEventBridge.listen("device-sync:restore-operation", handler);
 };
 
+export const listenAssetEnrichmentStart = <T>(handler: EventCallback<T>): Promise<UnlistenFn> =>
+  portfolioEventBridge.listen("asset:enrichment-start", handler);
+
+export const listenAssetEnrichmentComplete = <T>(handler: EventCallback<T>): Promise<UnlistenFn> =>
+  portfolioEventBridge.listen("asset:enrichment-complete", handler);
+
 export const listenAssetClassificationsChanged = <T>(
   handler: EventCallback<T>,
 ): Promise<UnlistenFn> => {

@@ -332,7 +332,15 @@
     "launcher_opening": "Opening security and requesting price history…",
     "launcher_search_error": "Could not open this listing. Check provider access, exchange and currency, then try again.",
     "launcher_no_market_results": "No additional market results.",
-    "launcher_market_error": "Market search unavailable. Saved securities are still available."
+    "launcher_market_error": "Market search unavailable. Saved securities are still available.",
+    "launcher_in_portfolio": "In your portfolio",
+    "launcher_price_only": "Price history only",
+    "launcher_possible_match": "Possible match in your portfolio",
+    "launcher_match_description": "The listing details differ from a saved security. Open the saved security, or confirm that this is a separate listing.",
+    "launcher_use_saved": "Open saved security",
+    "launcher_keep_separate": "Keep selected listing separate",
+    "launcher_no_position": "No position",
+    "launcher_no_description": "No description available from this provider."
   },
   "globalEvents": {
     "syncingMarket": "Syncing market data...",

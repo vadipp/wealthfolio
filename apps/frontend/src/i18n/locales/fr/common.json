@@ -338,7 +338,15 @@
     "launcher_opening": "Ouverture du titre et demande de l’historique des cours…",
     "launcher_search_error": "Impossible d’ouvrir cette cotation. Vérifiez le fournisseur, la place et la devise, puis réessayez.",
     "launcher_no_market_results": "Aucun autre résultat de marché.",
-    "launcher_market_error": "Recherche de marché indisponible. Les titres enregistrés restent disponibles."
+    "launcher_market_error": "Recherche de marché indisponible. Les titres enregistrés restent disponibles.",
+    "launcher_in_portfolio": "Dans votre portefeuille",
+    "launcher_price_only": "Historique des cours uniquement",
+    "launcher_possible_match": "Correspondance possible dans votre portefeuille",
+    "launcher_match_description": "La cotation diffère d’un titre enregistré. Ouvrez ce titre ou confirmez une cotation distincte.",
+    "launcher_use_saved": "Ouvrir le titre enregistré",
+    "launcher_keep_separate": "Conserver cette cotation séparément",
+    "launcher_no_position": "Aucune position",
+    "launcher_no_description": "Aucune description disponible auprès de ce fournisseur."
   },
   "globalEvents": {
     "syncingMarket": "Synchronisation des données de marché...",

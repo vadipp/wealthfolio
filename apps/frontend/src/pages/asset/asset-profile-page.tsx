@@ -70,6 +70,7 @@ import AssetDetailCard from "./asset-detail-card";
 import { AssetEditSheet } from "./asset-edit-sheet";
 import AssetHistoryCard from "./asset-history-card";
 import AssetLotsTable from "./asset-lots-table";
+import { usePortfolioSyncOptional } from "@/context/portfolio-sync-context";
 import { useAssetProfile } from "./hooks/use-asset-profile";
 import { useAssetProfileMutations } from "./hooks/use-asset-profile-mutations";
 import { useQuoteMutations } from "./hooks/use-quote-mutations";
@@ -335,7 +336,11 @@ export const AssetProfilePage = () => {
     data: assetProfile,
     isLoading: isAssetProfileLoading,
     isError: isAssetProfileError,
+    isFetching: isAssetProfileFetching,
   } = useAssetProfile(assetId);
+
+  const metadataSync = usePortfolioSyncOptional();
+  const isMetadataLoading = isAssetProfileFetching || metadataSync?.status === "enriching-assets";
 
   const holdingsQuery = useHoldings({ type: "all" }, { includeClosed: true });
   const {
@@ -569,7 +574,7 @@ export const AssetProfilePage = () => {
   // Determine if this is an alternative asset (property, vehicle, liability, etc.)
   const isAltAsset = isAlternativeAsset(assetProfile?.kind);
 
-  const { data: assetLots = [] } = useQuery<AssetLotView[], Error>({
+  const { data: assetLots = [], isLoading: isLotsLoading } = useQuery<AssetLotView[], Error>({
     queryKey: [QueryKeys.ASSET_LOTS, assetId, true],
     queryFn: () => getAssetLots(assetId, true),
     enabled: !!assetId && !isAssetProfileLoading && !isAltAsset,
@@ -726,7 +731,7 @@ export const AssetProfilePage = () => {
     if (!holdingsComplete) return null;
     const instrument = holding?.instrument;
     const asset = assetProfile;
-    const hasAssetHistory = assetLots.length > 0 || assetActivities.length > 0 || quote != null;
+    const hasAssetHistory = assetLots.length > 0 || assetActivities.length > 0;
     if (!holding && !hasAssetHistory) return null;
 
     const displayCurrency =
@@ -938,7 +943,18 @@ export const AssetProfilePage = () => {
 
         {/* Notes section */}
         <p className="text-muted-foreground text-sm">
-          {assetProfile?.notes || holding?.instrument?.notes || t("asset:profile.no_notes")}
+          {assetProfile?.notes ||
+            holding?.instrument?.notes ||
+            (isMetadataLoading ? (
+              <span role="status" className="flex items-center gap-2">
+                <Spinner className="size-4" />
+                {t("common:globalEvents.fetchingAssetMetadata")}
+              </span>
+            ) : isManualPricingMode ? (
+              t("asset:profile.no_notes")
+            ) : (
+              t("common:component.launcher_no_description")
+            ))}
         </p>
       </div>
     );
@@ -1006,6 +1022,8 @@ export const AssetProfilePage = () => {
     };
   }, [
     assetId,
+    isMetadataLoading,
+    isManualPricingMode,
     baseCurrency,
     profile,
     holding,
@@ -1040,6 +1058,14 @@ export const AssetProfilePage = () => {
   );
 
   // History loads inside its card so background backfills show useful progress.
+  const priceOnly =
+    assetProfile?.kind === "INVESTMENT" &&
+    holdingsComplete &&
+    !isActivitiesLoading &&
+    !isLotsLoading &&
+    !holding &&
+    !assetLots.length &&
+    !assetActivities.length;
   const isLoading = isHoldingLoading || isAssetProfileLoading;
   const [refreshConfirmOpen, setRefreshConfirmOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
@@ -1210,6 +1236,7 @@ export const AssetProfilePage = () => {
             <div className="space-y-4">
               <AssetHistoryCard
                 isMarketPriced={!isManualPricingMode}
+                showPerformance={!priceOnly}
                 assetId={assetId}
                 currency={quote?.currency ?? profile?.currency ?? baseCurrency}
                 marketPrice={quote?.close ?? 0}
@@ -1646,6 +1673,16 @@ export const AssetProfilePage = () => {
       </PageHeader>
       <PageContent>
         <HoldingsScopeNotice {...holdingsQuery} />
+        {priceOnly && (
+          <p
+            role="status"
+            data-testid="asset-no-position"
+            className="text-muted-foreground mb-4 text-sm"
+          >
+            {t("common:component.launcher_no_position")} ·{" "}
+            {t("common:component.launcher_price_only")}
+          </p>
+        )}
         <AssetHealthBanner
           context={healthContext}
           isManualPricingMode={isManualPricingMode}
@@ -1743,6 +1780,7 @@ export const AssetProfilePage = () => {
               <div className="grid grid-cols-1 gap-4 pt-0 md:grid-cols-3">
                 <AssetHistoryCard
                   isMarketPriced={!isManualPricingMode}
+                  showPerformance={!priceOnly}
                   assetId={profile.id ?? ""}
                   currency={profile.currency ?? baseCurrency}
                   marketPrice={profile.marketPrice}
@@ -1780,6 +1818,7 @@ export const AssetProfilePage = () => {
               <div className="grid grid-cols-1 gap-4 pt-0 md:grid-cols-3">
                 <AssetHistoryCard
                   isMarketPriced={!isManualPricingMode}
+                  showPerformance={!priceOnly}
                   assetId={profile.id ?? ""}
                   currency={profile.currency ?? baseCurrency}
                   marketPrice={profile.marketPrice}

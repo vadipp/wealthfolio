@@ -331,7 +331,15 @@
     "launcher_opening": "正在打开证券并请求历史价格…",
     "launcher_search_error": "无法打开此上市证券。请检查数据提供商、交易所和币种后重试。",
     "launcher_no_market_results": "没有更多市场结果。",
-    "launcher_market_error": "市场搜索不可用。仍可使用已保存的证券。"
+    "launcher_market_error": "市场搜索不可用。仍可使用已保存的证券。",
+    "launcher_in_portfolio": "在您的投资组合中",
+    "launcher_price_only": "仅价格历史",
+    "launcher_possible_match": "投资组合中的可能匹配",
+    "launcher_match_description": "上市信息与已保存证券不同。打开已保存证券，或确认这是另一个上市证券。",
+    "launcher_use_saved": "打开已保存证券",
+    "launcher_keep_separate": "将所选上市证券单独保存",
+    "launcher_no_position": "无持仓",
+    "launcher_no_description": "此数据提供商未提供描述。"
   },
   "globalEvents": {
     "syncingMarket": "正在同步市场数据...",

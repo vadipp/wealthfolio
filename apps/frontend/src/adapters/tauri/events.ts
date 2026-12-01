@@ -122,6 +122,20 @@ export async function listenMarketSyncError<T>(handler: EventCallback<T>): Promi
   return adaptUnlisten(unlisten);
 }
 
+export async function listenAssetEnrichmentStart<T>(
+  handler: EventCallback<T>,
+): Promise<UnlistenFn> {
+  const unlisten = await listen<T>("asset:enrichment-start", adaptCallback(handler));
+  return adaptUnlisten(unlisten);
+}
+
+export async function listenAssetEnrichmentComplete<T>(
+  handler: EventCallback<T>,
+): Promise<UnlistenFn> {
+  const unlisten = await listen<T>("asset:enrichment-complete", adaptCallback(handler));
+  return adaptUnlisten(unlisten);
+}
+
 export async function listenAssetClassificationsChanged<T>(
   handler: EventCallback<T>,
 ): Promise<UnlistenFn> {

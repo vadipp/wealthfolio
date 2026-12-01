@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +26,8 @@ vi.mock("@/adapters", () => {
     ...Object.fromEntries(
       [
         "listenAssetClassificationsChanged",
+        "listenAssetEnrichmentStart",
+        "listenAssetEnrichmentComplete",
         "listenBrokerSyncComplete",
         "listenBrokerSyncError",
         "listenDatabaseRestored",
@@ -134,9 +136,65 @@ describe("day-advance recovery through the existing portfolio job", () => {
       for (const key of [...prices, holdings]) client.setQueryData(key, []);
     });
     fire("listenMarketSyncComplete", { failed_syncs: [] });
-    for (const key of prices) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    await waitFor(() => {
+      for (const key of prices) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    });
     expect(client.getQueryState(holdings)?.isInvalidated).toBe(false);
     expect(mocks.updatePortfolio).not.toHaveBeenCalled();
+  });
+  it("discards an initial pre-sync history response instead of retaining an empty chart", async () => {
+    const { client } = await setup();
+    const key = [QueryKeys.QUOTE_HISTORY, "synthetic-inflight"];
+    let finishInitial!: (value: unknown[]) => void;
+    const fresh = [{ close: 10 }];
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<unknown[]>((resolve) => {
+            finishInitial = resolve;
+          }),
+      )
+      .mockResolvedValue(fresh);
+    const observer = new QueryObserver(client, { queryKey: key, queryFn: fetch });
+    const unsubscribe = observer.subscribe(() => undefined);
+    expect(fetch).toHaveBeenCalledOnce();
+    fire("listenMarketSyncComplete", { failed_syncs: [] });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.getQueryData(key)).toEqual(fresh));
+    await act(async () => {
+      finishInitial([]);
+      await Promise.resolve();
+    });
+    expect(client.getQueryData(key)).toEqual(fresh);
+    unsubscribe();
+  });
+  it("refreshes About metadata when enrichment finishes, ignoring an earlier blank profile response", async () => {
+    const { client } = await setup();
+    const key = [QueryKeys.ASSET_DATA, "synthetic-about"];
+    let finishInitial!: (value: unknown) => void;
+    const enriched = { notes: "Synthetic provider description" };
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishInitial = resolve;
+          }),
+      )
+      .mockResolvedValue(enriched);
+    const observer = new QueryObserver(client, { queryKey: key, queryFn: fetch });
+    const unsubscribe = observer.subscribe(() => undefined);
+    client.setQueryData([QueryKeys.ASSETS], []);
+    fire("listenAssetEnrichmentComplete");
+    await waitFor(() => expect(client.getQueryData(key)).toEqual(enriched));
+    await act(async () => {
+      finishInitial({ notes: null });
+      await Promise.resolve();
+    });
+    expect(client.getQueryData(key)).toEqual(enriched);
+    expect(client.getQueryState([QueryKeys.ASSETS])?.isInvalidated).toBe(true);
+    unsubscribe();
   });
   it("keeps desktop progress state active until market completion or failure", async () => {
     await setup();

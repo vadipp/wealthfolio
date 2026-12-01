@@ -59,6 +59,7 @@ interface AssetHistoryProps {
   averageCost?: number;
   className?: string;
   isMarketPriced?: boolean;
+  showPerformance?: boolean;
 }
 
 const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
@@ -71,6 +72,7 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
   averageCost,
   className,
   isMarketPriced = false,
+  showPerformance = true,
 }) => {
   const numberFormatting = useNumberFormatting();
   const dateFormatting = useDateFormatting();
@@ -219,14 +221,20 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
                     />
                   )}
                 </p>
-                <p className={`text-sm ${ganAmount > 0 ? "text-gain" : "text-loss"}`}>
-                  <AmountDisplay value={ganAmount} currency={currency} isHidden={isBalanceHidden} />{" "}
-                  (
-                  {percentage == null
-                    ? t("asset:historyCard.na")
-                    : numberFormatting.formatPercent(percentage)}
-                  ) {selectedIntervalDesc}
-                </p>
+                {showPerformance && (
+                  <p className={`text-sm ${ganAmount > 0 ? "text-gain" : "text-loss"}`}>
+                    <AmountDisplay
+                      value={ganAmount}
+                      currency={currency}
+                      isHidden={isBalanceHidden}
+                    />{" "}
+                    (
+                    {percentage == null
+                      ? t("asset:historyCard.na")
+                      : numberFormatting.formatPercent(percentage)}
+                    ) {selectedIntervalDesc}
+                  </p>
+                )}
               </HoverCardTrigger>
               <HoverCardContent align="start" className="w-80 shadow-none">
                 <div className="flex flex-col space-y-4">

@@ -7,6 +7,7 @@ import {
   syncMarketData,
 } from "@/adapters";
 import { mapQuoteTypeToInstrumentType, stripCryptoQuoteSuffix } from "@/lib/asset-utils";
+import { LauncherSecurityConflict, matchLauncherSecurity } from "./launcher-security-identity";
 import type { Asset, SymbolSearchResult } from "@/lib/types";
 
 /** Selection only: search itself must never call this persistence path. */
@@ -16,6 +17,7 @@ export async function openLauncherSecurity(
   result: LauncherSecurity,
   isCurrent: () => boolean = () => true,
   onHistoryRequested?: () => void,
+  allowDistinctListing = false,
 ): Promise<Asset> {
   const requireCurrent = () => {
     if (!isCurrent()) throw new Error("cancelled");
@@ -59,9 +61,14 @@ export async function openLauncherSecurity(
       (instrumentType === "CRYPTO" ||
         (candidate.instrumentExchangeMic || "").toUpperCase() === mic);
     // Refresh before creating: another picker/tab may have saved this listing.
-    const saved = (await getAssets()).filter(matchesListing);
+    const allSaved = await getAssets();
+    const saved = allSaved.filter(matchesListing);
     requireCurrent();
-    const exact = saved.find((candidate) => candidate.quoteCcy === currency);
+    const match = matchLauncherSecurity({ ...result, currency }, allSaved);
+    const exact = match.exact;
+    if (!exact && match.candidates.length && !allowDistinctListing) {
+      throw new LauncherSecurityConflict(match.candidates);
+    }
     needsHistory = !exact;
     // Equity identity is unique by listing; a conflicting currency needs review.
     if (!exact && instrumentType !== "CRYPTO" && saved.length) throw new Error("identity");
@@ -83,7 +90,8 @@ export async function openLauncherSecurity(
       }));
     // The backend can also return an existing identity. Do not silently open a
     // listing in another currency if it was created concurrently.
-    if (!matchesListing(asset) || asset.quoteCcy !== currency) throw new Error("identity");
+    if ((!exact && !matchesListing(asset)) || asset.quoteCcy !== currency)
+      throw new Error("identity");
   }
   requireCurrent();
   if (asset.quoteMode === "MARKET" && (needsHistory || !(await getQuoteHistory(asset.id)).length)) {

@@ -338,7 +338,15 @@
     "launcher_opening": "Apertura titolo e richiesta dello storico prezzi…",
     "launcher_search_error": "Impossibile aprire questa quotazione. Controlla fornitore, borsa e valuta e riprova.",
     "launcher_no_market_results": "Nessun altro risultato di mercato.",
-    "launcher_market_error": "Ricerca di mercato non disponibile. I titoli salvati restano disponibili."
+    "launcher_market_error": "Ricerca di mercato non disponibile. I titoli salvati restano disponibili.",
+    "launcher_in_portfolio": "Nel tuo portafoglio",
+    "launcher_price_only": "Solo storico prezzi",
+    "launcher_possible_match": "Possibile corrispondenza nel portafoglio",
+    "launcher_match_description": "La quotazione differisce da un titolo salvato. Apri quel titolo o conferma una quotazione distinta.",
+    "launcher_use_saved": "Apri titolo salvato",
+    "launcher_keep_separate": "Mantieni questa quotazione separata",
+    "launcher_no_position": "Nessuna posizione",
+    "launcher_no_description": "Nessuna descrizione disponibile da questo fornitore."
   },
   "globalEvents": {
     "syncingMarket": "Sincronizzazione dei dati di mercato...",

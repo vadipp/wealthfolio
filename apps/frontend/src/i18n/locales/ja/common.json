@@ -331,7 +331,15 @@
     "launcher_opening": "証券を開き価格履歴を取得中…",
     "launcher_search_error": "この銘柄を開けませんでした。プロバイダー、取引所、通貨を確認して再試行してください。",
     "launcher_no_market_results": "他の市場検索結果はありません。",
-    "launcher_market_error": "市場検索を利用できません。保存済み証券は利用できます。"
+    "launcher_market_error": "市場検索を利用できません。保存済み証券は利用できます。",
+    "launcher_in_portfolio": "保有銘柄",
+    "launcher_price_only": "価格履歴のみ",
+    "launcher_possible_match": "保有銘柄との一致候補",
+    "launcher_match_description": "保存済み銘柄と上場情報が異なります。保存済み銘柄を開くか、別の上場銘柄であることを確認してください。",
+    "launcher_use_saved": "保存済み銘柄を開く",
+    "launcher_keep_separate": "選択した上場銘柄を別に保存",
+    "launcher_no_position": "保有なし",
+    "launcher_no_description": "このプロバイダーからの説明はありません。"
   },
   "globalEvents": {
     "syncingMarket": "市場データを同期中...",

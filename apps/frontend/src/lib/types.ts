@@ -661,6 +661,8 @@ export interface ParsedCsvResult {
 }
 
 export interface SymbolSearchResult {
+  /** Verified identifier, when supplied by the search source. */
+  isin?: string;
   exchange: string;
   /** Canonical exchange MIC code (e.g., "XNAS", "XTSE") */
   exchangeMic?: string;

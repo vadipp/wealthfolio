@@ -29,6 +29,13 @@ async function assertChart(page: Page) {
       timeout: 30000,
     });
   } catch (error) {
+    const assetId = decodeURIComponent(new URL(page.url()).pathname.split("/").at(-1) || "");
+    const stored = await api<unknown[]>(
+      page,
+      "GET",
+      `/market-data/quotes/history?symbol=${encodeURIComponent(assetId)}`,
+    );
+    console.log("Synthetic stored quote count", stored.length);
     console.log(
       "Synthetic chart event counts",
       await page.evaluate(
@@ -127,6 +134,7 @@ test("global search opens owned, unowned and new listings with price history onl
   }
   await page.unrouteAll({ behavior: "wait" });
   await assertChart(page);
+  await expect(page.getByText(/Synthetic e2e profile for NVIDIA/)).toBeVisible({ timeout: 30000 });
   const created = (await assets(page)).filter(
     (asset) => !before.some((previous) => previous.id === asset.id),
   );
@@ -281,4 +289,88 @@ test("same-ticker holdings keep distinct keyboard selections", async ({ page }) 
   await expect(canada).toHaveAttribute("data-selected", "false");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(assetUrl(listings[0].id));
+});
+
+test("same-ticker uncertainty requires a choice and price-only pages explain ownership", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await completeOnboardingIfNeeded(page);
+  const account = await createAccount(page, { name: "Synthetic identity review" });
+  const legacy = await stock(page, "MSFT", "XNYS", "USD");
+  await createActivity(page, {
+    accountId: account.id,
+    activityType: "BUY",
+    activityDate: "2026-01-05T12:00:00Z",
+    quantity: 1,
+    unitPrice: 100,
+    currency: "USD",
+    asset: { id: legacy.id },
+  });
+  await page.setViewportSize(PHONE.viewport);
+  await gotoAppPath(page, "/holdings?dir=rtl");
+  let dialog = await search(page, "MSFT");
+  const before = await assets(page);
+  await dialog
+    .getByRole("group", { name: "Market search" })
+    .getByRole("option", { name: /MSFT/ })
+    .click();
+  const review = dialog.getByRole("region", { name: "Possible match in your portfolio" });
+  await expect(review).toBeVisible();
+  expect(await assets(page)).toEqual(before);
+  await page.screenshot({ path: test.info().outputPath("identity-review-phone.png") });
+  await review.getByRole("button", { name: /Open saved security/ }).focus();
+  await review.getByRole("button", { name: /Open saved security/ }).press("Enter");
+  await expect(page).toHaveURL(assetUrl(legacy.id));
+  await expect(page.getByTestId("asset-no-position")).toHaveCount(0);
+  dialog = await search(page, "MSFT");
+  await dialog
+    .getByRole("group", { name: "Market search" })
+    .getByRole("option", { name: /MSFT/ })
+    .click();
+  await dialog.getByRole("button", { name: "Keep selected listing separate", exact: true }).click();
+  await expect(page).not.toHaveURL(assetUrl(legacy.id));
+  await assertChart(page);
+  await expect(page.getByTestId("asset-no-position")).toContainText("No position");
+  const after = await assets(page);
+  expect(after.length).toBe(before.length + 1);
+  expect(after.find((a) => a.id === legacy.id)).toEqual(before.find((a) => a.id === legacy.id));
+  await page.screenshot({ path: test.info().outputPath("price-only-phone.png") });
+  await createActivity(page, {
+    accountId: account.id,
+    activityType: "SELL",
+    activityDate: "2026-01-06T12:00:00Z",
+    quantity: 1,
+    unitPrice: 100,
+    currency: "USD",
+    asset: { id: legacy.id },
+  });
+  dialog = await search(page, "MSFT");
+  await expect(
+    dialog.getByRole("group", { name: "Holdings" }).getByRole("option", { name: /XNYS/ }),
+  ).toContainText("In your portfolio");
+});
+
+test("an explicit provider instrument alias opens the original security without creating a listing twin", async ({
+  page,
+}) => {
+  await completeOnboardingIfNeeded(page);
+  const original = await api<Asset>(page, "POST", "/assets", {
+    kind: "INVESTMENT",
+    displayCode: "TSLA",
+    name: "Synthetic saved instrument",
+    isActive: true,
+    quoteMode: "MARKET",
+    quoteCcy: "USD",
+    instrumentType: "EQUITY",
+    instrumentSymbol: "TSLA",
+    instrumentExchangeMic: "XNYS",
+    providerConfig: { overrides: { YAHOO: { type: "equity_symbol", symbol: "TSLA" } } },
+  });
+  await gotoAppPath(page, "/holdings");
+  const before = await assets(page);
+  const dialog = await search(page, "Tesla");
+  await dialog.getByRole("option", { name: /TSLA/ }).last().click();
+  await expect(page).toHaveURL(assetUrl(original.id));
+  expect(await assets(page)).toEqual(before);
 });

@@ -250,7 +250,15 @@
     "launcher_opening": "جارٍ فتح الورقة المالية وطلب سجل الأسعار…",
     "launcher_search_error": "تعذر فتح هذا الإدراج. تحقق من المزود والبورصة والعملة ثم أعد المحاولة.",
     "launcher_no_market_results": "لا توجد نتائج سوق إضافية.",
-    "launcher_market_error": "بحث السوق غير متاح. لا تزال الأوراق المالية المحفوظة متاحة."
+    "launcher_market_error": "بحث السوق غير متاح. لا تزال الأوراق المالية المحفوظة متاحة.",
+    "launcher_in_portfolio": "في محفظتك",
+    "launcher_price_only": "سجل الأسعار فقط",
+    "launcher_possible_match": "تطابق محتمل في محفظتك",
+    "launcher_match_description": "تختلف بيانات الإدراج عن ورقة مالية محفوظة. افتح الورقة المحفوظة أو أكّد أن هذا إدراج منفصل.",
+    "launcher_use_saved": "فتح الورقة المالية المحفوظة",
+    "launcher_keep_separate": "إبقاء الإدراج المحدد منفصلًا",
+    "launcher_no_position": "لا يوجد مركز",
+    "launcher_no_description": "لا يتوفر وصف من هذا المزوّد."
   },
   "confirm": "تأكيد",
   "connect": "Connect",

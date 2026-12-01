@@ -338,7 +338,15 @@
     "launcher_opening": "Abriendo valor y solicitando precios históricos…",
     "launcher_search_error": "No se pudo abrir esta cotización. Revisa el proveedor, la bolsa y la moneda e inténtalo de nuevo.",
     "launcher_no_market_results": "Sin más resultados de mercado.",
-    "launcher_market_error": "Búsqueda de mercado no disponible. Los valores guardados siguen disponibles."
+    "launcher_market_error": "Búsqueda de mercado no disponible. Los valores guardados siguen disponibles.",
+    "launcher_in_portfolio": "En tu cartera",
+    "launcher_price_only": "Solo historial de precios",
+    "launcher_possible_match": "Posible coincidencia en tu cartera",
+    "launcher_match_description": "La cotización difiere de un valor guardado. Abre ese valor o confirma que es una cotización distinta.",
+    "launcher_use_saved": "Abrir valor guardado",
+    "launcher_keep_separate": "Mantener esta cotización separada",
+    "launcher_no_position": "Sin posición",
+    "launcher_no_description": "Este proveedor no ofrece una descripción."
   },
   "globalEvents": {
     "syncingMarket": "Sincronizando datos de mercado...",

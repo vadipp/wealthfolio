@@ -4,6 +4,7 @@ import { usePortfolioSyncOptional } from "@/context/portfolio-sync-context";
 import type { Asset } from "@/lib/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { LauncherSecurityConflict } from "./launcher-security-identity";
 import { openLauncherSecurity, type LauncherSecurity } from "./launcher-security";
 
 const SEARCH_QUERY_KEY = "launcher-security-search";
@@ -15,11 +16,17 @@ export function useLauncherSecuritySearch(open: boolean, search: string) {
   const [debounced, setDebounced] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [selectionError, setSelectionError] = useState(false);
+  const [review, setReview] = useState<{
+    result: LauncherSecurity;
+    candidates: Asset[];
+    onOpen: (id: string, symbol: string, name?: string | null, asset?: Asset) => void;
+  } | null>(null);
   const busy = useRef(false);
   const generation = useRef(0);
   useEffect(() => {
     generation.current += 1;
     setSelectionError(false);
+    setReview(null);
     const timer = setTimeout(() => setDebounced(open ? query : ""), 300);
     return () => clearTimeout(timer);
   }, [open, query]);
@@ -40,11 +47,13 @@ export function useLauncherSecuritySearch(open: boolean, search: string) {
   async function select(
     result: LauncherSecurity,
     onOpen: (id: string, symbol: string, name?: string | null, asset?: Asset) => void,
+    allowDistinctListing = false,
   ) {
     // State alone does not guard two clicks within the same render.
     if (busy.current) return;
     busy.current = true;
     setSelecting(true);
+    setReview(null);
     setSelectionError(false);
     const request = generation.current;
     let historyRequested = false;
@@ -56,16 +65,19 @@ export function useLauncherSecuritySearch(open: boolean, search: string) {
           historyRequested = true;
           syncContext?.setMarketSyncing();
         },
+        allowDistinctListing,
       );
       void queryClient.invalidateQueries({ queryKey: [QueryKeys.ASSETS] });
       void queryClient.invalidateQueries({ queryKey: [SEARCH_QUERY_KEY] });
       void queryClient.invalidateQueries({ queryKey: [QueryKeys.QUOTE_HISTORY, asset.id] });
       if (request === generation.current)
         onOpen(asset.id, asset.displayCode || result.symbol, asset.name, asset);
-    } catch {
+    } catch (error) {
       // Do not surface provider payloads or instrument/account identifiers in errors.
       if (request === generation.current) {
-        setSelectionError(true);
+        if (error instanceof LauncherSecurityConflict) {
+          setReview({ result, candidates: error.candidates, onOpen });
+        } else setSelectionError(true);
         if (historyRequested) syncContext?.setIdle();
       }
       void queryClient.invalidateQueries({ queryKey: [QueryKeys.ASSETS] });
@@ -82,5 +94,17 @@ export function useLauncherSecuritySearch(open: boolean, search: string) {
     selectionError,
     selecting,
     select,
+    review,
+    cancelReview: () => setReview(null),
+    resolveReview: (asset?: Asset) => {
+      if (!review) return;
+      return select(
+        asset
+          ? { symbol: asset.displayCode || asset.instrumentSymbol || "", existingAssetId: asset.id }
+          : review.result,
+        review.onOpen,
+        !asset,
+      );
+    },
   };
 }

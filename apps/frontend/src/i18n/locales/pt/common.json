@@ -338,7 +338,15 @@
     "launcher_opening": "A abrir título e a solicitar histórico de preços…",
     "launcher_search_error": "Não foi possível abrir esta cotação. Verifique o fornecedor, a bolsa e a moeda e tente novamente.",
     "launcher_no_market_results": "Sem mais resultados de mercado.",
-    "launcher_market_error": "Pesquisa de mercado indisponível. Os títulos guardados continuam disponíveis."
+    "launcher_market_error": "Pesquisa de mercado indisponível. Os títulos guardados continuam disponíveis.",
+    "launcher_in_portfolio": "Na sua carteira",
+    "launcher_price_only": "Apenas histórico de preços",
+    "launcher_possible_match": "Possível correspondência na carteira",
+    "launcher_match_description": "A cotação difere de um ativo salvo. Abra esse ativo ou confirme uma cotação distinta.",
+    "launcher_use_saved": "Abrir ativo salvo",
+    "launcher_keep_separate": "Manter esta cotação separada",
+    "launcher_no_position": "Sem posição",
+    "launcher_no_description": "Nenhuma descrição disponível deste provedor."
   },
   "globalEvents": {
     "syncingMarket": "Sincronizando dados de mercado...",
