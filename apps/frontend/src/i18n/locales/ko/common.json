@@ -323,7 +323,15 @@
     "calculation_notes_other": "계산 참고사항 ({{count}}개)",
     "launcher_navigation": "이동",
     "launcher_appearance": "모양",
-    "launcher_tools": "도구"
+    "launcher_tools": "도구",
+    "launcher_search": "작업, 증권, 계좌 검색…",
+    "launcher_securities": "저장된 증권",
+    "launcher_market": "시장 검색",
+    "launcher_loading": "검색 중…",
+    "launcher_opening": "증권을 열고 가격 기록 요청 중…",
+    "launcher_search_error": "이 종목을 열 수 없습니다. 제공업체 접근, 거래소와 통화를 확인하고 다시 시도하세요.",
+    "launcher_no_market_results": "추가 시장 결과가 없습니다.",
+    "launcher_market_error": "시장 검색을 사용할 수 없습니다. 저장된 증권은 계속 사용할 수 있습니다."
   },
   "globalEvents": {
     "syncingMarket": "시장 데이터 동기화 중...",

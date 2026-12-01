@@ -92,9 +92,8 @@ const useGlobalEventListener = () => {
     setAreListenersReady(false);
 
     const handleMarketSyncStart = () => {
-      if (isMobileViewportRef.current && syncContextRef.current) {
-        syncContextRef.current.setMarketSyncing();
-      } else {
+      syncContextRef.current?.setMarketSyncing();
+      if (!isMobileViewportRef.current || !syncContextRef.current) {
         toast.loading(translationRef.current("common:globalEvents.syncingMarket"), {
           id: TOAST_IDS.marketSyncStart,
           duration: 3000,
@@ -103,12 +102,16 @@ const useGlobalEventListener = () => {
     };
 
     const handleMarketSyncComplete = (event: { payload: MarketSyncCompletePayload | null }) => {
+      // Quote-only updates (including unowned securities) need not rebuild a
+      // portfolio. Refresh prices when their background fetch actually finishes.
+      for (const key of [QueryKeys.QUOTE_HISTORY, QueryKeys.LATEST_QUOTES, QueryKeys.ASSET_DATA]) {
+        void queryClientRef.current.invalidateQueries({ queryKey: [key] });
+      }
       const failed_syncs = getSyncFailures(event.payload);
       const skipped_reasons = getSyncSkips(event.payload);
 
-      if (isMobileViewportRef.current && syncContextRef.current) {
-        syncContextRef.current.setIdle();
-      } else {
+      syncContextRef.current?.setIdle();
+      if (!isMobileViewportRef.current || !syncContextRef.current) {
         toast.dismiss(TOAST_IDS.marketSyncStart);
       }
 
@@ -142,9 +145,8 @@ const useGlobalEventListener = () => {
 
     const handleMarketSyncError = (event: { payload: string }) => {
       const errorMsg = event.payload || translationRef.current("common:globalEvents.unknownError");
-      if (isMobileViewportRef.current && syncContextRef.current) {
-        syncContextRef.current.setIdle();
-      } else {
+      syncContextRef.current?.setIdle();
+      if (!isMobileViewportRef.current || !syncContextRef.current) {
         toast.dismiss(TOAST_IDS.marketSyncStart);
       }
       toast.error(translationRef.current("common:globalEvents.marketSyncFailed"), {

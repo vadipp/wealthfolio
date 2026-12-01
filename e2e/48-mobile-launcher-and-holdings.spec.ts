@@ -64,7 +64,7 @@ for (const scenario of [
       shares: "activity:form.bulk_col_shares",
       cost: "activity:form.bulk_col_average_cost",
       purchase: "common:component.record_buy",
-      launcherPlaceholder: "common:component.search_actions_holdings_accounts",
+      launcherPlaceholder: "common:component.launcher_search",
     };
     const copy = Object.fromEntries(
       Object.entries(keys).map(([key, value]) => [key, t(value)]),

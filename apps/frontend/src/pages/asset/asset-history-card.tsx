@@ -1,4 +1,5 @@
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { usePortfolioSyncOptional } from "@/context/portfolio-sync-context";
 import { searchActivities } from "@/adapters";
 import HistoryChart, {
   type HistoryChartActivity,
@@ -11,7 +12,7 @@ import { QueryKeys } from "@/lib/query-keys";
 import { ActivityDetails, DateRange, Quote, TimePeriod } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ActivityDateSheet } from "@/pages/activity/components/activity-date-sheet";
-import { useQuery } from "@tanstack/react-query";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 import {
   AmountDisplay,
   Badge,
@@ -57,6 +58,7 @@ interface AssetHistoryProps {
   assetId: string;
   averageCost?: number;
   className?: string;
+  isMarketPriced?: boolean;
 }
 
 const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
@@ -68,12 +70,17 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
   assetId,
   averageCost,
   className,
+  isMarketPriced = false,
 }) => {
   const numberFormatting = useNumberFormatting();
   const dateFormatting = useDateFormatting();
 
   const { t } = useTranslation();
   const syncMarketDataMutation = useSyncMarketDataMutation(true);
+  const syncContext = usePortfolioSyncOptional();
+  const isFetchingHistory = useIsFetching({ queryKey: [QueryKeys.QUOTE_HISTORY, assetId] }) > 0;
+  const isMarketSyncing = isMarketPriced && syncContext?.status === "syncing-market";
+  const isHistoryLoading = isFetchingHistory || isMarketSyncing || syncMarketDataMutation.isPending;
   const { isBalanceHidden } = useBalancePrivacy();
   const [refreshConfirmOpen, setRefreshConfirmOpen] = useState(false);
   const [showActivityMarkers, setShowActivityMarkers] = usePersistentState(
@@ -200,11 +207,17 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
             <HoverCard>
               <HoverCardTrigger className="cursor-pointer" render={<div />}>
                 <p className="pt-3 text-xl font-bold">
-                  <PriceDisplay
-                    value={marketPrice}
-                    currency={currency}
-                    isHidden={isBalanceHidden}
-                  />
+                  {quoteHistory.length === 0 && marketPrice === 0 ? (
+                    <span className="text-muted-foreground">
+                      {isHistoryLoading ? t("common:loading") : t("asset:historyCard.na")}
+                    </span>
+                  ) : (
+                    <PriceDisplay
+                      value={marketPrice}
+                      currency={currency}
+                      isHidden={isBalanceHidden}
+                    />
+                  )}
                 </p>
                 <p className={`text-sm ${ganAmount > 0 ? "text-gain" : "text-loss"}`}>
                   <AmountDisplay value={ganAmount} currency={currency} isHidden={isBalanceHidden} />{" "}
@@ -278,7 +291,7 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
             </TooltipProvider>
           </div>
         </CardHeader>
-        <CardContent className="relative flex-1 p-0">
+        <CardContent className="relative flex-1 p-0" aria-busy={isHistoryLoading}>
           <HistoryChart
             data={chartData}
             activityMarkers={activityMarkers}
@@ -288,10 +301,32 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
               setIsActivitySheetOpen(true);
             }}
           />
+          {isHistoryLoading && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="asset-history-progress"
+              className={cn(
+                "text-muted-foreground pointer-events-none absolute flex items-center gap-2 text-sm",
+                quoteHistory.length === 0 ? "inset-0 justify-center pb-12" : "end-4 top-2 text-xs",
+              )}
+            >
+              <Spinner className="size-4" />
+              {isMarketSyncing ? t("common:globalEvents.syncingMarket") : t("common:loading")}
+            </div>
+          )}
+          {!isHistoryLoading && quoteHistory.length === 0 && (
+            <div
+              role="status"
+              className="text-muted-foreground pointer-events-none absolute inset-0 flex items-center justify-center pb-12 text-sm"
+            >
+              {t("asset:quoteGrid.no_quotes_available")}
+            </div>
+          )}
           <IntervalSelector
             onIntervalSelect={handleIntervalSelect}
             className="absolute bottom-2 left-1/2 -translate-x-1/2 transform"
-            isLoading={syncMarketDataMutation.isPending}
+            isLoading={isHistoryLoading}
             defaultValue="3M"
           />
         </CardContent>

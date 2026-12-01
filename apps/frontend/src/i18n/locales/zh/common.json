@@ -323,7 +323,15 @@
     "calculation_notes_other": "计算说明({{count}})",
     "launcher_navigation": "前往",
     "launcher_appearance": "外观",
-    "launcher_tools": "工具"
+    "launcher_tools": "工具",
+    "launcher_search": "搜索操作、证券、账户…",
+    "launcher_securities": "已保存证券",
+    "launcher_market": "市场搜索",
+    "launcher_loading": "搜索中…",
+    "launcher_opening": "正在打开证券并请求历史价格…",
+    "launcher_search_error": "无法打开此上市证券。请检查数据提供商、交易所和币种后重试。",
+    "launcher_no_market_results": "没有更多市场结果。",
+    "launcher_market_error": "市场搜索不可用。仍可使用已保存的证券。"
   },
   "globalEvents": {
     "syncingMarket": "正在同步市场数据...",

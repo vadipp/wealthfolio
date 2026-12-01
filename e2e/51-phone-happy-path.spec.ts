@@ -91,7 +91,7 @@ test("tab bar moves between the main pages and marks the current one", async ({ 
   // Search opens the launcher over the page instead of moving to another one.
   await nav.getByRole("link", { name: "Search", exact: true }).click();
   const launcher = page.getByRole("dialog");
-  await expect(launcher.getByPlaceholder("Search actions, holdings, or accounts...")).toBeVisible();
+  await expect(launcher.getByPlaceholder("Search actions, securities, accounts…")).toBeVisible();
   await page.touchscreen.tap(195, 20);
   await expect(launcher).toBeHidden();
   expect(await pathOf(page)).toBe("/dashboard");

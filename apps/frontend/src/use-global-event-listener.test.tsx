@@ -8,6 +8,8 @@ import useGlobalEventListener from "./use-global-event-listener";
 const mocks = vi.hoisted(() => ({
   updatePortfolio: vi.fn(),
   error: vi.fn(),
+  marketSyncing: vi.fn(),
+  syncIdle: vi.fn(),
   listeners: new Map<string, (event: { payload: unknown }) => void>(),
 }));
 
@@ -38,7 +40,16 @@ vi.mock("@/adapters", () => {
     ),
   };
 });
-vi.mock("@/context/portfolio-sync-context", () => ({ usePortfolioSyncOptional: () => null }));
+vi.mock("@/context/portfolio-sync-context", () => ({
+  usePortfolioSyncOptional: () => ({
+    status: "idle",
+    message: "",
+    setMarketSyncing: mocks.marketSyncing,
+    setIdle: mocks.syncIdle,
+    setPortfolioCalculating: vi.fn(),
+    setEnrichingAssets: vi.fn(),
+  }),
+}));
 vi.mock("@/hooks/use-platform", () => ({ useIsMobileViewport: () => false }));
 vi.mock("@/lib/asset-logo-registry", () => ({ assetLogoRegistry: { reset: vi.fn() } }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
@@ -110,6 +121,33 @@ describe("day-advance recovery through the existing portfolio job", () => {
       client.setQueryData(["unrelated"], dayAdvance);
     });
     expect(mocks.updatePortfolio).not.toHaveBeenCalled();
+  });
+  it("refreshes unowned security history and prices on market completion without a portfolio event", async () => {
+    const { client } = await setup();
+    const prices = [
+      [QueryKeys.QUOTE_HISTORY, "synthetic-unowned"],
+      [QueryKeys.ASSET_DATA, "synthetic-unowned"],
+      [QueryKeys.LATEST_QUOTES],
+    ];
+    const holdings = [QueryKeys.HOLDINGS, "all"];
+    act(() => {
+      for (const key of [...prices, holdings]) client.setQueryData(key, []);
+    });
+    fire("listenMarketSyncComplete", { failed_syncs: [] });
+    for (const key of prices) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(holdings)?.isInvalidated).toBe(false);
+    expect(mocks.updatePortfolio).not.toHaveBeenCalled();
+  });
+  it("keeps desktop progress state active until market completion or failure", async () => {
+    await setup();
+    fire("listenMarketSyncStart");
+    expect(mocks.marketSyncing).toHaveBeenCalledTimes(1);
+    expect(mocks.syncIdle).not.toHaveBeenCalled();
+    fire("listenMarketSyncComplete");
+    expect(mocks.syncIdle).toHaveBeenCalledTimes(1);
+    fire("listenMarketSyncStart");
+    fire("listenMarketSyncError", "synthetic failure");
+    expect(mocks.syncIdle).toHaveBeenCalledTimes(2);
   });
 
   it("lets an existing job finish before requesting any still-due work", async () => {

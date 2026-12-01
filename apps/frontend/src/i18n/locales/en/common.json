@@ -324,7 +324,15 @@
     "calculation_notes_other": "Calculation notes ({{count}})",
     "launcher_navigation": "Go to",
     "launcher_appearance": "Appearance",
-    "launcher_tools": "Tools"
+    "launcher_tools": "Tools",
+    "launcher_search": "Search actions, securities, accounts…",
+    "launcher_securities": "Saved securities",
+    "launcher_market": "Market search",
+    "launcher_loading": "Searching…",
+    "launcher_opening": "Opening security and requesting price history…",
+    "launcher_search_error": "Could not open this listing. Check provider access, exchange and currency, then try again.",
+    "launcher_no_market_results": "No additional market results.",
+    "launcher_market_error": "Market search unavailable. Saved securities are still available."
   },
   "globalEvents": {
     "syncingMarket": "Syncing market data...",

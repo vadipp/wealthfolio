@@ -323,7 +323,15 @@
     "calculation_notes_other": "計算メモ({{count}})",
     "launcher_navigation": "移動",
     "launcher_appearance": "外観",
-    "launcher_tools": "ツール"
+    "launcher_tools": "ツール",
+    "launcher_search": "操作・証券・口座を検索…",
+    "launcher_securities": "保存済み証券",
+    "launcher_market": "市場検索",
+    "launcher_loading": "検索中…",
+    "launcher_opening": "証券を開き価格履歴を取得中…",
+    "launcher_search_error": "この銘柄を開けませんでした。プロバイダー、取引所、通貨を確認して再試行してください。",
+    "launcher_no_market_results": "他の市場検索結果はありません。",
+    "launcher_market_error": "市場検索を利用できません。保存済み証券は利用できます。"
   },
   "globalEvents": {
     "syncingMarket": "市場データを同期中...",

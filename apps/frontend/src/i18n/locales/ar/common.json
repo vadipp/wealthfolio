@@ -242,7 +242,15 @@
     "view_release": "عرض الإصدار",
     "launcher_navigation": "الانتقال إلى",
     "launcher_appearance": "المظهر",
-    "launcher_tools": "الأدوات"
+    "launcher_tools": "الأدوات",
+    "launcher_search": "ابحث عن إجراءات وأوراق مالية وحسابات…",
+    "launcher_securities": "الأوراق المالية المحفوظة",
+    "launcher_market": "بحث السوق",
+    "launcher_loading": "جارٍ البحث…",
+    "launcher_opening": "جارٍ فتح الورقة المالية وطلب سجل الأسعار…",
+    "launcher_search_error": "تعذر فتح هذا الإدراج. تحقق من المزود والبورصة والعملة ثم أعد المحاولة.",
+    "launcher_no_market_results": "لا توجد نتائج سوق إضافية.",
+    "launcher_market_error": "بحث السوق غير متاح. لا تزال الأوراق المالية المحفوظة متاحة."
   },
   "confirm": "تأكيد",
   "connect": "Connect",

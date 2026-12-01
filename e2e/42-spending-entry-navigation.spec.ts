@@ -45,7 +45,7 @@ test("desktop sheets retain their origin and return without adding another histo
   // retain the real origin, and leave exactly one form open.
   const entryLength = await page.evaluate(() => history.length);
   await page.getByRole("button", { name: "Close", exact: true }).press("Control+k");
-  await page.getByPlaceholder("Search actions, holdings, or accounts...").fill("expense");
+  await page.getByPlaceholder("Search actions, securities, accounts…").fill("expense");
   await page.getByRole("option", { name: "Add expense", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Command palette", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "Add expense", exact: true })).toHaveCount(1);
@@ -83,7 +83,7 @@ test("closing a direct entry link replaces it with the Spending dashboard", asyn
   await expect(page.getByRole("dialog")).toBeVisible();
   const length = await page.evaluate(() => history.length);
   await page.getByRole("button", { name: "Close", exact: true }).press("Control+k");
-  await page.getByPlaceholder("Search actions, holdings, or accounts...").fill("expense");
+  await page.getByPlaceholder("Search actions, securities, accounts…").fill("expense");
   await page.getByRole("option", { name: "Add expense", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Command palette", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "Add expense", exact: true })).toHaveCount(1);

@@ -350,11 +350,7 @@ export const AssetProfilePage = () => {
     return holdingsComplete ? getAssetProfileHolding(allHoldings, assetId) : null;
   }, [allHoldings, assetId, holdingsComplete]);
 
-  const {
-    data: quoteHistory,
-    isLoading: isQuotesLoading,
-    isError: isQuotesError,
-  } = useQuoteHistory({
+  const { data: quoteHistory, isError: isQuotesError } = useQuoteHistory({
     assetId,
     enabled: !!assetId,
   });
@@ -1043,7 +1039,8 @@ export const AssetProfilePage = () => {
     [overviewSubTabs, subTabContent],
   );
 
-  const isLoading = isHoldingLoading || isQuotesLoading || isAssetProfileLoading;
+  // History loads inside its card so background backfills show useful progress.
+  const isLoading = isHoldingLoading || isAssetProfileLoading;
   const [refreshConfirmOpen, setRefreshConfirmOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [symbolCopied, setSymbolCopied] = useState(false);
@@ -1212,6 +1209,7 @@ export const AssetProfilePage = () => {
           {fxActiveTab === "overview" && (
             <div className="space-y-4">
               <AssetHistoryCard
+                isMarketPriced={!isManualPricingMode}
                 assetId={assetId}
                 currency={quote?.currency ?? profile?.currency ?? baseCurrency}
                 marketPrice={quote?.close ?? 0}
@@ -1744,6 +1742,7 @@ export const AssetProfilePage = () => {
             {profile && (
               <div className="grid grid-cols-1 gap-4 pt-0 md:grid-cols-3">
                 <AssetHistoryCard
+                  isMarketPriced={!isManualPricingMode}
                   assetId={profile.id ?? ""}
                   currency={profile.currency ?? baseCurrency}
                   marketPrice={profile.marketPrice}
@@ -1780,6 +1779,7 @@ export const AssetProfilePage = () => {
             {profile && (
               <div className="grid grid-cols-1 gap-4 pt-0 md:grid-cols-3">
                 <AssetHistoryCard
+                  isMarketPriced={!isManualPricingMode}
                   assetId={profile.id ?? ""}
                   currency={profile.currency ?? baseCurrency}
                   marketPrice={profile.marketPrice}

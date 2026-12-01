@@ -330,7 +330,15 @@
     "calculation_notes_many": "Notas de cálculo ({{count}})",
     "launcher_navigation": "Ir a",
     "launcher_appearance": "Apariencia",
-    "launcher_tools": "Herramientas"
+    "launcher_tools": "Herramientas",
+    "launcher_search": "Buscar acciones, valores, cuentas…",
+    "launcher_securities": "Valores guardados",
+    "launcher_market": "Búsqueda de mercado",
+    "launcher_loading": "Buscando…",
+    "launcher_opening": "Abriendo valor y solicitando precios históricos…",
+    "launcher_search_error": "No se pudo abrir esta cotización. Revisa el proveedor, la bolsa y la moneda e inténtalo de nuevo.",
+    "launcher_no_market_results": "Sin más resultados de mercado.",
+    "launcher_market_error": "Búsqueda de mercado no disponible. Los valores guardados siguen disponibles."
   },
   "globalEvents": {
     "syncingMarket": "Sincronizando datos de mercado...",

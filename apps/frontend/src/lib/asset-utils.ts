@@ -151,3 +151,28 @@ export const inferAssetKind = inferInstrumentType;
 export function isIndexSymbol(symbol: string): boolean {
   return symbol.startsWith("^") || /\.\w{2}$/.test(symbol);
 }
+
+/** Map search result quoteType to our InstrumentType form values.
+ *  Returns null for unrecognized types so the caller can fall back to manual mode. */
+export function mapQuoteTypeToInstrumentType(quoteType: string): string | null {
+  switch (quoteType.toUpperCase()) {
+    case "EQUITY":
+    case "STOCK":
+    case "ETF":
+    case "MUTUALFUND":
+    case "MUTUAL FUND":
+    case "INDEX":
+    case "ECNQUOTE":
+      return "EQUITY";
+    case "CRYPTOCURRENCY":
+    case "CRYPTO":
+      return "CRYPTO";
+    case "BOND":
+    case "MONEYMARKET":
+      return "BOND";
+    case "OPTION":
+      return "OPTION";
+    default:
+      return null;
+  }
+}

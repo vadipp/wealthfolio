@@ -322,7 +322,15 @@
     "calculation_notes_other": "Berechnungshinweise ({{count}})",
     "launcher_navigation": "Gehe zu",
     "launcher_appearance": "Darstellung",
-    "launcher_tools": "Werkzeuge"
+    "launcher_tools": "Werkzeuge",
+    "launcher_search": "Aktionen, Wertpapiere, Konten suchen…",
+    "launcher_securities": "Gespeicherte Wertpapiere",
+    "launcher_market": "Marktsuche",
+    "launcher_loading": "Suche…",
+    "launcher_opening": "Wertpapier öffnen und Kursverlauf anfordern…",
+    "launcher_search_error": "Dieses Listing konnte nicht geöffnet werden. Anbieterzugang, Börse und Währung prüfen und erneut versuchen.",
+    "launcher_no_market_results": "Keine weiteren Marktergebnisse.",
+    "launcher_market_error": "Marktsuche nicht verfügbar. Gespeicherte Wertpapiere sind weiterhin verfügbar."
   },
   "app_name": "Wealthfolio",
   "deselect_all": "Alle abwählen",

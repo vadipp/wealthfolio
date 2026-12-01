@@ -1,6 +1,6 @@
 import { getExchanges, resolveSymbolQuote } from "@/adapters";
 import TickerSearchInput from "@/components/ticker-search";
-import { quoteModeFromSearchResult } from "@/lib/asset-utils";
+import { mapQuoteTypeToInstrumentType, quoteModeFromSearchResult } from "@/lib/asset-utils";
 import { useSettingsContext } from "@/lib/settings-provider";
 import type { NewAsset, SymbolSearchResult } from "@/lib/types";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,28 +39,6 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { z } from "zod";
 import { useEffectOnChange } from "@/hooks/use-effect-on-change";
-
-/** Map search result quoteType to our InstrumentType form values.
- *  Returns null for unrecognized types so the caller can fall back to manual mode. */
-function mapQuoteTypeToInstrumentType(quoteType: string): string | null {
-  switch (quoteType.toUpperCase()) {
-    case "EQUITY":
-    case "ETF":
-    case "MUTUALFUND":
-    case "INDEX":
-    case "ECNQUOTE":
-      return "EQUITY";
-    case "CRYPTOCURRENCY":
-      return "CRYPTO";
-    case "BOND":
-    case "MONEYMARKET":
-      return "BOND";
-    case "OPTION":
-      return "OPTION";
-    default:
-      return null;
-  }
-}
 
 const createSecuritySchema = (t: TFunction) =>
   z.object({

@@ -11,12 +11,14 @@ import {
   useUpdatePortfolioMutation,
 } from "@/hooks/use-calculate-portfolio";
 import { useHoldings } from "@/hooks/use-holdings";
+import { useAssets } from "@/pages/asset/hooks/use-assets";
+import { useLauncherSecuritySearch } from "./use-launcher-security-search";
 import { useNameComparator } from "@/hooks/use-name-comparator";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useIsMobileViewport } from "@/hooks/use-platform";
 import { HoldingType, PORTFOLIO_SCOPE_ID } from "@/lib/constants";
 import { useSettingsContext } from "@/lib/settings-provider";
-import { Account } from "@/lib/types";
+import { Account, Asset } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useNavigation } from "@/pages/layouts/navigation/app-navigation";
 import { resolveNavigationIcon } from "@/pages/layouts/navigation/navigation-icons";
@@ -55,6 +57,8 @@ interface LauncherHoldingItem {
   id: string;
   symbol: string;
   name?: string | null;
+  exchangeMic?: string | null;
+  currency?: string;
 }
 interface LauncherAccountItem {
   id: string;
@@ -79,6 +83,8 @@ export function AppLauncher() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const securitySearch = useLauncherSecuritySearch(open, search);
+  const { assets, isLoading: isAssetsLoading, isError: isAssetsError } = useAssets();
   const navigation = useNavigation();
   const { isEnabled: spendingEnabled } = useSpendingSettings();
   const { accounts, isLoading: isAccountsLoading } = useAccounts();
@@ -471,23 +477,29 @@ export function AppLauncher() {
     if (!holdings?.length) {
       return [];
     }
-    const seenSymbols = new Set<string>();
+    const seenIds = new Set<string>();
     return holdings
       .filter((holding) => holding.holdingType !== HoldingType.CASH && holding.instrument?.symbol)
       .map((holding) => ({
         id: holding.instrument?.id ?? holding.id,
         symbol: holding.instrument?.symbol ?? "",
         name: holding.instrument?.name ?? null,
+        exchangeMic: holding.instrument?.exchangeMic,
+        currency: holding.instrument?.currency,
       }))
       .filter((holding) => {
-        if (seenSymbols.has(holding.symbol)) {
+        if (seenIds.has(holding.id)) {
           return false;
         }
-        seenSymbols.add(holding.symbol);
+        seenIds.add(holding.id);
         return true;
       })
       .sort((a, b) => a.symbol.localeCompare(b.symbol));
   }, [holdings]);
+  const securityOptions = useMemo(() => {
+    const heldIds = new Set(holdingOptions.map((holding) => holding.id));
+    return assets.filter((asset) => !heldIds.has(asset.id));
+  }, [assets, holdingOptions]);
   const accountOptions = useMemo<LauncherAccountItem[]>(() => {
     if (!accounts?.length) {
       return [];
@@ -501,14 +513,26 @@ export function AppLauncher() {
       }))
       .sort((a, b) => compareNames(a.name, b.name));
   }, [accounts, compareNames]);
-  const handleSelectHolding = (id: string, symbol: string, name?: string | null) => {
+  const handleSelectHolding = (
+    id: string,
+    symbol: string,
+    name?: string | null,
+    selectedAsset?: Asset,
+  ) => {
     if (!id) {
       return;
     }
+    const listing = selectedAsset ?? assets.find((asset) => asset.id === id);
     addRecentItem({
       type: "holding",
       id: id,
-      label: name ? `${symbol} - ${name}` : symbol,
+      label: [
+        name ? `${symbol} - ${name}` : symbol,
+        listing?.instrumentExchangeMic,
+        listing?.quoteCcy,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     });
     setSearch("");
     setOpen(false);
@@ -672,6 +696,23 @@ export function AppLauncher() {
   const filteredAccounts = accountOptions.filter((account) => {
     return account.name.toLowerCase().includes(searchLower);
   });
+  const filteredSecurities = securityOptions.filter((asset) =>
+    [
+      asset.displayCode,
+      asset.instrumentSymbol,
+      asset.name,
+      asset.instrumentExchangeMic,
+      asset.quoteCcy,
+    ].some((value) => value?.toLowerCase().includes(searchLower)),
+  );
+  const visibleSavedIds = new Set([
+    ...filteredHoldings.map((holding) => holding.id),
+    ...filteredSecurities.map((asset) => asset.id),
+  ]);
+  // Provider aliases can match a saved asset even when its display code does not.
+  const providerResults = securitySearch.results.filter(
+    (result) => !result.existingAssetId || !visibleSavedIds.has(result.existingAssetId),
+  );
 
   // Filter recent items based on search (only show when searching or when no search)
   const recentLabel = (item: RecentItem) =>
@@ -692,6 +733,9 @@ export function AppLauncher() {
     filteredActions.length > 0 ||
     filteredHoldings.length > 0 ||
     filteredAccounts.length > 0 ||
+    filteredSecurities.length > 0 ||
+    providerResults.length > 0 ||
+    securitySearch.isLoading ||
     showRecent;
 
   const renderIcon = (icon?: ReactNode) => resolveNavigationIcon(icon, iconClassName);
@@ -726,12 +770,21 @@ export function AppLauncher() {
   const commandContent = (
     <>
       <CommandInput
-        placeholder={t("common:component.search_actions_holdings_accounts")}
+        placeholder={t("common:component.launcher_search")}
         autoFocus={!isMobileViewport && open}
         value={search}
         onValueChange={setSearch}
         className="text-base"
       />
+      <div role="status" aria-live="polite" className="text-muted-foreground px-5 text-sm">
+        {securitySearch.selecting && t("common:component.launcher_opening")}
+        {securitySearch.selectionError && (
+          <p role="alert">{t("common:component.launcher_search_error")}</p>
+        )}
+        {(securitySearch.isError || isAssetsError) && (
+          <p role="alert">{t("common:component.launcher_market_error")}</p>
+        )}
+      </div>
       <CommandList
         className={cn(
           "flex-1",
@@ -788,7 +841,7 @@ export function AppLauncher() {
               filteredHoldings.map((holding) => (
                 <CommandItem
                   key={holding.id}
-                  value={holding.symbol}
+                  value={`holding-${holding.id}`}
                   keywords={[
                     holding.symbol,
                     holding.name ?? "",
@@ -804,9 +857,85 @@ export function AppLauncher() {
                   {holding.name ? (
                     <span className="text-muted-foreground ms-2 truncate">{holding.name}</span>
                   ) : null}
+                  <span className="text-muted-foreground ms-auto text-xs">
+                    {holding.exchangeMic} · {holding.currency}
+                  </span>
                 </CommandItem>
               ))
             )}
+          </CommandGroup>
+        )}
+        {(isAssetsLoading || filteredSecurities.length > 0) && (
+          <CommandGroup heading={t("common:component.launcher_securities")} forceMount>
+            {isAssetsLoading && (
+              <div role="status" className="px-3 py-2">
+                {t("common:component.launcher_loading")}
+              </div>
+            )}
+            {filteredSecurities.map((asset) => (
+              <CommandItem
+                key={asset.id}
+                value={asset.id}
+                forceMount
+                disabled={securitySearch.selecting}
+                onSelect={() =>
+                  void securitySearch.select(
+                    {
+                      existingAssetId: asset.id,
+                      symbol: asset.displayCode || asset.instrumentSymbol || asset.name || "",
+                    },
+                    handleSelectHolding,
+                  )
+                }
+                className={cn(isMobileViewport ? "gap-3 py-4 text-base" : undefined)}
+              >
+                <Icons.TrendingUp className={iconClassName} />
+                <span className="font-medium">
+                  {asset.displayCode || asset.instrumentSymbol || asset.name}
+                </span>
+                <span className="text-muted-foreground truncate">{asset.name}</span>
+                <span className="text-muted-foreground ms-auto text-xs">
+                  {asset.instrumentExchangeMic} · {asset.quoteCcy}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {search.trim().length > 0 && (
+          <CommandGroup heading={t("common:component.launcher_market")} forceMount>
+            {securitySearch.isLoading && (
+              <div role="status" className="px-3 py-2">
+                {t("common:component.launcher_loading")}
+              </div>
+            )}
+            {!securitySearch.isLoading && !securitySearch.isError && !providerResults.length && (
+              <div className="text-muted-foreground px-3 py-2 text-sm">
+                {t("common:component.launcher_no_market_results")}
+              </div>
+            )}
+            {providerResults.map((result, index) => (
+              <CommandItem
+                key={`${result.providerId}-${result.providerSymbol || result.symbol}-${result.exchangeMic}-${result.currency}-${index}`}
+                value={`provider-${index}`}
+                forceMount
+                disabled={securitySearch.selecting}
+                onSelect={() => void securitySearch.select(result, handleSelectHolding)}
+                className={cn(isMobileViewport ? "gap-3 py-4 text-base" : undefined)}
+              >
+                <Icons.TrendingUp className={iconClassName} />
+                <span className="font-medium">{result.symbol}</span>
+                <span className="text-muted-foreground truncate">
+                  {result.longName || result.shortName}
+                </span>
+                <span className="text-muted-foreground ms-auto text-end text-xs">
+                  {result.canonicalExchangeMic ||
+                    result.exchangeMic ||
+                    result.exchangeName ||
+                    result.exchange}{" "}
+                  · {result.quoteType} · {result.currency || "?"}
+                </span>
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
         {(isAccountsLoading || filteredAccounts.length > 0) && (

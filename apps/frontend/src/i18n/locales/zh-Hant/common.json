@@ -324,7 +324,15 @@
     "calculation_notes_one": "計算說明（{{count}}）",
     "launcher_navigation": "前往",
     "launcher_appearance": "外觀",
-    "launcher_tools": "工具"
+    "launcher_tools": "工具",
+    "launcher_search": "搜尋操作、證券、帳戶…",
+    "launcher_securities": "已儲存證券",
+    "launcher_market": "市場搜尋",
+    "launcher_loading": "搜尋中…",
+    "launcher_opening": "正在開啟證券並請求歷史價格…",
+    "launcher_search_error": "無法開啟此上市證券。請檢查資料提供者、交易所與幣別後重試。",
+    "launcher_no_market_results": "沒有其他市場結果。",
+    "launcher_market_error": "市場搜尋無法使用。仍可使用已儲存的證券。"
   },
   "globalEvents": {
     "syncingMarket": "正在同步市場資料…",
