@@ -1800,8 +1800,10 @@ mod tests {
                                 cost_basis.base.map(|cost| *value - cost),
                             );
                             holding.unrealized_gain = Some(unrealized.clone());
-                            holding.unrealized_gain_pct =
-                                gain_pct(unrealized.local.unwrap(), cost_basis.local.unwrap());
+                            holding.unrealized_gain_pct = unrealized
+                                .local
+                                .zip(cost_basis.local)
+                                .and_then(|(gain, cost)| gain_pct(gain, cost));
                             holding.total_gain = Some(unrealized.clone());
                             holding.total_gain_pct = holding.unrealized_gain_pct;
                         }
