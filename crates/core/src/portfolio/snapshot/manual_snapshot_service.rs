@@ -400,6 +400,7 @@ impl ManualSnapshotService {
                 contract_multiplier: Decimal::ONE,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             };
             positions.insert(asset.id, position);
         }

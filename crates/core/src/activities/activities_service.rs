@@ -1319,6 +1319,13 @@ impl ActivityService {
             unit_price,
             amount,
         )?;
+        NewActivity::validate_unclassified_quantity_values(
+            &activity.activity_type,
+            effective_subtype,
+            effective_asset_id.as_deref(),
+            quantity,
+            &[unit_price, amount, fee, tax],
+        )?;
 
         Ok(())
     }
@@ -1373,6 +1380,20 @@ impl ActivityService {
     }
 
     fn validate_new_activity_income_values(activity: &NewActivity) -> Result<()> {
+        NewActivity::validate_unclassified_quantity_values(
+            &activity.activity_type,
+            activity.subtype.as_deref(),
+            activity
+                .get_asset_resolution_id()
+                .or_else(|| activity.get_asset_symbol()),
+            activity.quantity,
+            &[
+                activity.unit_price,
+                activity.amount,
+                activity.fee,
+                activity.tax,
+            ],
+        )?;
         NewActivity::validate_asset_backed_income_values(
             &activity.activity_type,
             activity.subtype.as_deref(),

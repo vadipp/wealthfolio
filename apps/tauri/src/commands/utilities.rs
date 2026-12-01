@@ -123,6 +123,7 @@ fn is_allowed_external_url(url: &str) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     version: String,
+    unclassified_quantity_version: u32,
     db_path: String,
     logs_dir: String,
 }
@@ -396,6 +397,7 @@ pub async fn get_app_info(app_handle: AppHandle, state: ProfileAccess) -> Result
 
     Ok(AppInfo {
         version,
+        unclassified_quantity_version: wealthfolio_core::portfolio::UNCLASSIFIED_QUANTITY_VERSION,
         db_path,
         logs_dir,
     })

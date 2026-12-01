@@ -279,6 +279,11 @@ pub const ACTIVITY_SUBTYPE_CONVERSION_OUT: &str = "CONVERSION_OUT";
 /// conversion, paired with a `CONVERSION_OUT` row.
 pub const ACTIVITY_SUBTYPE_CONVERSION_IN: &str = "CONVERSION_IN";
 
+/// A known quantity movement with unclassified economics and unknown basis.
+/// These opt-in subtypes apply only to UNKNOWN activities.
+pub const ACTIVITY_SUBTYPE_UNCLASSIFIED_IN: &str = "UNCLASSIFIED_IN";
+pub const ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT: &str = "UNCLASSIFIED_OUT";
+
 /// Position-opening trade intent.
 /// Examples: buy-to-open for long options, sell-to-open for short options.
 pub const ACTIVITY_SUBTYPE_POSITION_OPEN: &str = "POSITION_OPEN";

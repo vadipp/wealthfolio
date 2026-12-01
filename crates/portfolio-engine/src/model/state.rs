@@ -42,6 +42,8 @@ pub struct ProjectionState {
 pub struct StagedLots {
     pub currency: Currency,
     pub lots: Vec<Lot>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unknown_basis: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,6 +51,10 @@ pub struct AccountState {
     pub account: AccountId,
     pub currency: Currency,
     pub positions: BTreeMap<AssetId, Position>,
+    /// Assets touched by an explicitly unclassified movement. Retained after a
+    /// position closes so realized gains do not acquire a fictional zero basis.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub unknown_basis_assets: BTreeSet<AssetId>,
     #[serde(default, with = "crate::model::decimal_serde::map")]
     pub cash: BTreeMap<Currency, Decimal>,
     /// Book cost of all positions in the account currency (acquisition FX).
@@ -72,6 +78,7 @@ impl AccountState {
         Self {
             account: self.account.clone(),
             currency: self.currency.clone(),
+            unknown_basis_assets: self.unknown_basis_assets.clone(),
             positions: self
                 .positions
                 .iter()
@@ -99,6 +106,7 @@ impl AccountState {
             account,
             currency,
             positions: BTreeMap::new(),
+            unknown_basis_assets: BTreeSet::new(),
             cash: BTreeMap::new(),
             cost_basis: Decimal::ZERO,
             net_contribution: Decimal::ZERO,

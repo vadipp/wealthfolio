@@ -248,6 +248,7 @@ impl AccountStateSnapshot {
     /// Ignores lots, timestamps, and other metadata.
     fn positions_equal(a: &Position, b: &Position) -> bool {
         a.asset_id == b.asset_id
+            && a.unknown_basis == b.unknown_basis
             && a.quantity == b.quantity
             && a.average_cost == b.average_cost
             && a.total_cost_basis == b.total_cost_basis

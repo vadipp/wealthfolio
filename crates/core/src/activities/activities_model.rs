@@ -1,15 +1,75 @@
 //! Activity domain models.
 
+#[cfg(test)]
+mod unclassified_quantity_tests {
+    use super::NewActivity;
+    use rust_decimal::Decimal;
+
+    #[test]
+    fn importing_a_quantity_bearing_unknown_preserves_its_review_state() {
+        let row:super::ActivityImport=serde_json::from_value(serde_json::json!({"date":"2020-01-01T00:00:00Z","symbol":"SYN","activityType":"UNKNOWN","subtype":"UNCLASSIFIED_IN","quantity":"1","currency":"USD","isValid":true,"isDraft":false})).expect("synthetic import");
+        let activity = NewActivity::from(row);
+        assert_eq!(activity.needs_review, Some(true));
+        assert_eq!(activity.status, Some(super::ActivityStatus::Posted));
+    }
+
+    #[test]
+    fn explicitly_unclassified_movements_require_units_and_reject_invented_values() {
+        let validate = |asset, quantity, amounts: &[Option<Decimal>]| {
+            NewActivity::validate_unclassified_quantity_values(
+                "UNKNOWN",
+                Some("UNCLASSIFIED_IN"),
+                asset,
+                quantity,
+                amounts,
+            )
+        };
+        assert!(validate(
+            Some("synthetic"),
+            Some(Decimal::ONE),
+            &[None, Some(Decimal::ZERO)]
+        )
+        .is_ok());
+        for quantity in [None, Some(Decimal::ZERO), Some(-Decimal::ONE)] {
+            assert!(validate(Some("synthetic"), quantity, &[]).is_err());
+        }
+        assert!(validate(None, Some(Decimal::ONE), &[]).is_err());
+        assert!(validate(Some("synthetic"), Some(Decimal::ONE), &[Some(Decimal::ONE)]).is_err());
+        assert_eq!(
+            NewActivity::canonicalize_subtype(Some("unclassified-in")).as_deref(),
+            Some("UNCLASSIFIED_IN")
+        );
+        assert!(NewActivity::validate_unclassified_quantity_values(
+            "UNKNOWN",
+            None,
+            None,
+            None,
+            &[]
+        )
+        .is_ok());
+        assert!(NewActivity::validate_unclassified_quantity_values(
+            "BUY",
+            Some("UNCLASSIFIED_IN"),
+            None,
+            None,
+            &[Some(Decimal::ONE)]
+        )
+        .is_ok());
+    }
+}
+
 use crate::activities::activities_constants::{
     ACTIVITY_SUBTYPE_BONUS, ACTIVITY_SUBTYPE_CONVERSION_IN, ACTIVITY_SUBTYPE_CONVERSION_OUT,
     ACTIVITY_SUBTYPE_DIVIDEND_IN_KIND, ACTIVITY_SUBTYPE_DRIP,
     ACTIVITY_SUBTYPE_NOTIONAL_DISTRIBUTION, ACTIVITY_SUBTYPE_OPTION_EXPIRY,
     ACTIVITY_SUBTYPE_POSITION_CLOSE, ACTIVITY_SUBTYPE_POSITION_OPEN, ACTIVITY_SUBTYPE_REBATE,
     ACTIVITY_SUBTYPE_REFUND, ACTIVITY_SUBTYPE_REIMBURSEMENT, ACTIVITY_SUBTYPE_RETURN_OF_CAPITAL,
-    ACTIVITY_SUBTYPE_STAKING_REWARD, ACTIVITY_TYPE_ADJUSTMENT, ACTIVITY_TYPE_BUY,
+    ACTIVITY_SUBTYPE_STAKING_REWARD, ACTIVITY_SUBTYPE_UNCLASSIFIED_IN,
+    ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT, ACTIVITY_TYPE_ADJUSTMENT, ACTIVITY_TYPE_BUY,
     ACTIVITY_TYPE_CREDIT, ACTIVITY_TYPE_DEPOSIT, ACTIVITY_TYPE_DIVIDEND, ACTIVITY_TYPE_FEE,
     ACTIVITY_TYPE_INTEREST, ACTIVITY_TYPE_SELL, ACTIVITY_TYPE_SPLIT, ACTIVITY_TYPE_TAX,
-    ACTIVITY_TYPE_TRANSFER_IN, ACTIVITY_TYPE_TRANSFER_OUT, ACTIVITY_TYPE_WITHDRAWAL,
+    ACTIVITY_TYPE_TRANSFER_IN, ACTIVITY_TYPE_TRANSFER_OUT, ACTIVITY_TYPE_UNKNOWN,
+    ACTIVITY_TYPE_WITHDRAWAL,
 };
 use crate::activities::csv_parser::ParseConfig;
 use crate::activities::TransferLinkState;
@@ -463,6 +523,10 @@ impl NewActivity {
             ACTIVITY_SUBTYPE_CONVERSION_OUT
         } else if normalized.eq_ignore_ascii_case(ACTIVITY_SUBTYPE_CONVERSION_IN) {
             ACTIVITY_SUBTYPE_CONVERSION_IN
+        } else if normalized.eq_ignore_ascii_case(ACTIVITY_SUBTYPE_UNCLASSIFIED_IN) {
+            ACTIVITY_SUBTYPE_UNCLASSIFIED_IN
+        } else if normalized.eq_ignore_ascii_case(ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT) {
+            ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT
         } else {
             subtype
         };
@@ -586,6 +650,15 @@ impl NewActivity {
 
         validate_activity_date(&self.activity_date)?;
 
+        Self::validate_unclassified_quantity_values(
+            &self.activity_type,
+            self.subtype.as_deref(),
+            self.get_asset_resolution_id()
+                .or_else(|| self.get_asset_symbol()),
+            self.quantity,
+            &[self.unit_price, self.amount, self.fee, self.tax],
+        )?;
+
         let subtype =
             Self::canonicalize_subtype_for_activity(&self.activity_type, self.subtype.as_deref());
         if self
@@ -617,6 +690,36 @@ impl NewActivity {
     }
 
     // Helper methods to extract fields from nested asset resolution input.
+
+    pub(crate) fn validate_unclassified_quantity_values(
+        activity_type: &str,
+        subtype: Option<&str>,
+        asset: Option<&str>,
+        quantity: Option<Decimal>,
+        other_amounts: &[Option<Decimal>],
+    ) -> std::result::Result<(), ActivityError> {
+        if !Self::is_unclassified_quantity_subtype(activity_type, subtype) {
+            return Ok(());
+        }
+        if !asset.is_some_and(|id| !id.trim().is_empty())
+            || !quantity.is_some_and(|units| units > Decimal::ZERO)
+            || other_amounts.iter().flatten().any(|value| !value.is_zero())
+        {
+            return Err(ActivityError::InvalidData("Unclassified quantity movements require an asset and positive quantity, with no price, amount, fee or tax; classify the activity to supply its economics".into()));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn is_unclassified_quantity_subtype(
+        activity_type: &str,
+        subtype: Option<&str>,
+    ) -> bool {
+        activity_type == ACTIVITY_TYPE_UNKNOWN
+            && matches!(
+                Self::canonicalize_subtype(subtype).as_deref(),
+                Some(ACTIVITY_SUBTYPE_UNCLASSIFIED_IN | ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT)
+            )
+    }
 
     pub fn get_asset_resolution_id(&self) -> Option<&str> {
         self.asset.as_ref().and_then(|a| a.id.as_deref())
@@ -2300,6 +2403,11 @@ pub struct PrepareActivitiesResult {
 
 impl From<ActivityImport> for NewActivity {
     fn from(import: ActivityImport) -> Self {
+        let needs_review = Self::is_unclassified_quantity_subtype(
+            &import.activity_type,
+            import.subtype.as_deref(),
+        )
+        .then_some(true);
         let source_record_id = import.source_record_id().map(str::to_string);
         let asset = if import.symbol.is_empty() {
             import
@@ -2397,7 +2505,7 @@ impl From<ActivityImport> for NewActivity {
             notes: import.comment,
             fx_rate: import.fx_rate,
             metadata,
-            needs_review: None,
+            needs_review,
             source_system: Some("CSV".to_string()),
             source_record_id,
             source_group_id,

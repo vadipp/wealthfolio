@@ -611,6 +611,7 @@ impl SnapshotRepository {
             let pos = row.to_position(&acct_id);
             map.insert(pos.asset_id.clone(), pos);
         }
+        restore_unclassified_basis(&mut map, &positions_json)?;
         Ok(map)
     }
 
@@ -662,7 +663,10 @@ impl SnapshotRepository {
 
         // Fallback for snapshots without any rows in the relational table.
         for sid in snapshot_ids_param {
-            if result.contains_key(sid) {
+            if let Some(positions) = result.get_mut(sid) {
+                if let Some((_, json)) = snap_meta.get(sid) {
+                    restore_unclassified_basis(positions, json)?;
+                }
                 continue;
             }
             if let Some((acct, pj)) = snap_meta.get(sid) {
@@ -772,6 +776,30 @@ impl SnapshotRepository {
 /// position map. Returns empty for "{}" or unparseable input. `acct_id` is
 /// stamped onto each Position so callers see a consistent account_id even
 /// if older serialized payloads lacked the field.
+// Numerical position rows and the existing JSON are written together. Preserve
+// completeness metadata when reading the normalized numerical representation.
+fn restore_unclassified_basis(positions: &mut HashMap<String, Position>, json: &str) -> Result<()> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct BasisMetadata {
+        #[serde(default)]
+        unknown_basis: bool,
+    }
+    // Ignore numerical books and legacy embedded lots; only the completeness
+    // flag belongs to this read. Invalid metadata must not become known basis.
+    let metadata: HashMap<String, BasisMetadata> = serde_json::from_str(json).map_err(|_| {
+        StorageError::SerializationError("Invalid snapshot position completeness metadata".into())
+    })?;
+    for (asset, recorded) in metadata {
+        if recorded.unknown_basis {
+            if let Some(position) = positions.get_mut(&asset) {
+                position.unknown_basis = true;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn deserialize_positions_json(json: &str, acct_id: &str) -> HashMap<String, Position> {
     if json.is_empty() || json == "{}" {
         return HashMap::new();
@@ -1035,6 +1063,7 @@ mod tests {
             contract_multiplier: Decimal::ONE,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         }
     }
 
@@ -1074,6 +1103,51 @@ mod tests {
             base_currency: None,
             source,
         }
+    }
+
+    #[tokio::test]
+    async fn unclassified_basis_survives_normalized_position_readers() {
+        let (repo, pool, _temp_dir) = create_test_repository().await;
+        let account = "synthetic-account";
+        let asset = "synthetic-asset";
+        create_test_account(&pool, account);
+        create_test_asset(&pool, asset);
+        let mut snapshot = create_test_snapshot(
+            account,
+            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
+            SnapshotSource::Calculated,
+        );
+        let mut position = create_test_position(account, asset);
+        position.unknown_basis = true;
+        // Closed positions must retain the marker for later acquisitions.
+        position.quantity = Decimal::ZERO;
+        snapshot.positions.insert(asset.into(), position);
+        repo.save_snapshots(&[snapshot.clone()]).await.unwrap();
+        assert_eq!(count_snapshot_positions(&pool, &snapshot.id), 1);
+        assert!(repo.get_snapshot_positions(&snapshot.id).unwrap()[asset].unknown_basis);
+        assert!(
+            repo.get_snapshot_positions_batch(&[snapshot.id.clone()])
+                .unwrap()[&snapshot.id][asset]
+                .unknown_basis
+        );
+    }
+
+    #[test]
+    fn unclassified_basis_metadata_cannot_silently_disappear_on_parse_failure() {
+        let mut positions = HashMap::from([("synthetic".into(), Position::default())]);
+        assert!(
+            restore_unclassified_basis(&mut positions, "malformed synthetic metadata").is_err()
+        );
+        assert!(restore_unclassified_basis(
+            &mut positions,
+            r#"{"synthetic":{"unknownBasis":"invalid"}}"#
+        )
+        .is_err());
+        restore_unclassified_basis(&mut positions, r#"{"synthetic":{}}"#).unwrap();
+        assert!(!positions["synthetic"].unknown_basis);
+        restore_unclassified_basis(&mut positions, r#"{"synthetic":{"unknownBasis":true}}"#)
+            .unwrap();
+        assert!(positions["synthetic"].unknown_basis);
     }
 
     #[tokio::test]

@@ -410,6 +410,7 @@ struct Savepoint {
     cash: BTreeMap<Currency, Decimal>,
     totals: [Decimal; 5],
     positions: Vec<(AssetId, Option<Position>)>,
+    unknown_basis_assets: BTreeSet<AssetId>,
 }
 
 /// The book-cost rule, one for the fold's account totals and valuation: a
@@ -477,6 +478,7 @@ impl Savepoint {
             account: _,
             currency: _,
             positions,
+            unknown_basis_assets,
             cash,
             cost_basis,
             net_contribution,
@@ -489,6 +491,7 @@ impl Savepoint {
         assets.dedup();
         Self {
             cash: cash.clone(),
+            unknown_basis_assets: unknown_basis_assets.clone(),
             totals: [
                 *cost_basis,
                 *net_contribution,
@@ -505,6 +508,7 @@ impl Savepoint {
 
     fn restore(self, account: &mut AccountState) {
         account.cash = self.cash;
+        account.unknown_basis_assets = self.unknown_basis_assets;
         [
             account.cost_basis,
             account.net_contribution,
@@ -1565,6 +1569,28 @@ impl Projector<'_> {
         account_currency: &str,
         run: &mut RunLog,
     ) -> Result<Lot, ActivityRejection> {
+        if event.kind == ActivityKind::Unknown {
+            // A quantity-only movement has no monetary basis to translate.
+            // The account's completeness marker distinguishes this numerical
+            // placeholder from a known zero acquisition cost.
+            let book = BookBasis {
+                acquisition_date: event.date,
+                fx_rate_to_account: None,
+                account_currency: Currency::parse(account_currency),
+                fx_rate_to_base: None,
+                base_currency: Currency::parse(self.base()),
+            };
+            return new_lot(
+                event.id.as_str().to_string(),
+                units,
+                Decimal::ZERO,
+                Decimal::ZERO,
+                Decimal::ZERO,
+                event,
+                None,
+                &book,
+            );
+        }
         let compiled_basis = {
             let price_basis = checked(
                 arith::product(&[quantity, unit_price, info.contract_multiplier]),
@@ -1632,6 +1658,14 @@ impl Projector<'_> {
         let account_currency = state.currency.clone();
         let account_id = state.account.clone();
         let base = self.base().to_string();
+        if event.kind == ActivityKind::Unknown
+            || self
+                .pair(event)
+                .and_then(|pair| cache.get(&pair.group_id))
+                .is_some_and(|staged| staged.unknown_basis)
+        {
+            state.unknown_basis_assets.insert(asset.clone());
+        }
         let position = self.position_mut(state, asset, &info, event);
         let position_currency = position.currency.clone();
         let paired_group = self.pair(event).map(|pair| pair.group_id.clone());
@@ -1796,7 +1830,7 @@ impl Projector<'_> {
                 effects,
                 run,
             )?;
-            if !position_currency.as_str().is_empty() {
+            if event.kind != ActivityKind::Unknown && !position_currency.as_str().is_empty() {
                 let removed_account = self.lots_cost_basis_in(
                     &reduction.removed_lots,
                     position_currency.as_str(),
@@ -1818,6 +1852,9 @@ impl Projector<'_> {
             }
         }
 
+        if event.kind == ActivityKind::Unknown {
+            return Ok(());
+        }
         let cost_basis_account = if added_lots.is_empty() {
             self.position_amount_to_account_currency(
                 cost_basis_asset,
@@ -1896,6 +1933,9 @@ impl Projector<'_> {
         let account_id = state.account.clone();
         let base = self.base().to_string();
         let Some(position) = state.positions.get_mut(asset) else {
+            if event.kind == ActivityKind::Unknown {
+                return Err("unclassified outbound quantity has no position to reduce".into());
+            }
             run.diagnostics.push(Diagnostic::warning(
                 DiagnosticCode::NoPositionToReduce,
                 event.source.as_str(),
@@ -1903,6 +1943,13 @@ impl Projector<'_> {
             ));
             return Ok(());
         };
+        if event.kind == ActivityKind::Unknown && quantity > position.quantity {
+            return Err("unclassified outbound quantity exceeds the position; no partial movement was applied".into());
+        }
+        if event.kind == ActivityKind::Unknown {
+            state.unknown_basis_assets.insert(asset.clone());
+        }
+        let unknown_basis = state.unknown_basis_assets.contains(asset);
         let position_currency = position.currency.clone();
         let short = position.quantity.is_sign_negative();
         let reduction = if short {
@@ -1942,7 +1989,7 @@ impl Projector<'_> {
             reduction.quantity_reduced,
             run,
         );
-        if !position_currency.as_str().is_empty() {
+        if event.kind != ActivityKind::Unknown && !position_currency.as_str().is_empty() {
             let removed_account = self.lots_cost_basis_in(
                 &reduction.removed_lots,
                 position_currency.as_str(),
@@ -1969,6 +2016,7 @@ impl Projector<'_> {
                     StagedLots {
                         currency: position_currency.clone(),
                         lots: reduction.removed_lots,
+                        unknown_basis,
                     },
                 ));
             }
@@ -2016,6 +2064,7 @@ impl Projector<'_> {
             return Err(format!("the account holds no {from_asset} to convert").into());
         };
         let from_currency = from_position.currency.clone();
+        let unknown_basis = state.unknown_basis_assets.contains(from_asset);
         if from_position.quantity < from_quantity - QUANTITY_THRESHOLD {
             return Err(ActivityRejection::with_reason(
                 format!(
@@ -2129,6 +2178,9 @@ impl Projector<'_> {
             quote_currency: Some(to_currency),
             ..info
         };
+        if unknown_basis {
+            state.unknown_basis_assets.insert(to_asset.clone());
+        }
         let to_position = self.position_mut(state, to_asset, &info, event);
         add_transferred_lots(
             to_position,

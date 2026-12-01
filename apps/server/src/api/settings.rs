@@ -114,6 +114,7 @@ const WEB_RUNTIME_TARGET: &str = "web-docker";
 #[serde(rename_all = "camelCase")]
 struct AppInfoResponse {
     version: String,
+    unclassified_quantity_version: u32,
     db_path: String,
     logs_dir: String,
 }
@@ -137,6 +138,7 @@ async fn get_app_info(
 
     Ok(Json(AppInfoResponse {
         version,
+        unclassified_quantity_version: wealthfolio_core::portfolio::UNCLASSIFIED_QUANTITY_VERSION,
         db_path,
         logs_dir,
     }))

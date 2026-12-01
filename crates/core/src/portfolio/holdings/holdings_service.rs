@@ -494,6 +494,29 @@ impl HoldingsService {
     ) -> Result<Vec<Holding>> {
         apply_history(read, converter, account_id, &mut holdings)?;
         for holding in &mut holdings {
+            if holding.instrument.as_ref().is_some_and(|instrument| {
+                read.snapshots.get(account_id).is_some_and(|snapshot| {
+                    snapshot
+                        .positions
+                        .get(&instrument.id)
+                        .is_some_and(|position| position.unknown_basis)
+                })
+            }) {
+                // Quantity and market value are known. The numerical lot book
+                // cannot supply complete cost or gains until the source is
+                // classified; preserve that distinction through aggregation.
+                holding.lots = None;
+                holding.cost_basis = Some(MonetaryValue::unavailable());
+                holding.return_basis = Some(MonetaryValue::unavailable());
+                holding.unrealized_gain = Some(MonetaryValue::unavailable());
+                holding.realized_gain = Some(MonetaryValue::unavailable());
+                holding.total_gain = Some(MonetaryValue::unavailable());
+                holding.total_return = Some(MonetaryValue::unavailable());
+                holding.unrealized_gain_pct = None;
+                holding.realized_gain_pct = None;
+                holding.total_gain_pct = None;
+                holding.total_return_pct = None;
+            }
             normalize_holding_currency(holding);
         }
         apply_portfolio_weights(account_id, &mut holdings);
@@ -611,12 +634,14 @@ impl HoldingsService {
             // STEP 2: newly written snapshots no longer embed lots, so source
             // the current open lots from the normalized `lots` table. Only
             // fetch when this holding's lots were requested.
-            let lots =
-                if include_lots && latest_snapshot.source == snapshot::SnapshotSource::Calculated {
-                    super::holdings_accounting::display_lots(captured, account_id, snapshot_pos)
-                } else {
-                    None
-                };
+            let lots = if include_lots
+                && latest_snapshot.source == snapshot::SnapshotSource::Calculated
+                && !snapshot_pos.unknown_basis
+            {
+                super::holdings_accounting::display_lots(captured, account_id, snapshot_pos)
+            } else {
+                None
+            };
 
             let display_currency = if aggregate {
                 asset_info.instrument.currency.as_str()
@@ -1282,6 +1307,28 @@ impl HoldingsServiceTrait for HoldingsService {
         let mut rows = lot_repository
             .get_asset_lot_view(asset_id, include_snapshot_positions)
             .await?;
+        let account_ids: Vec<String> = rows
+            .iter()
+            .map(|row| row.account_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if !account_ids.is_empty() {
+            let snapshots = self
+                .snapshot_service
+                .get_latest_snapshots_as_of(&account_ids, self.today_in_user_timezone())?;
+            if snapshots.values().any(|snapshot| {
+                snapshot
+                    .positions
+                    .get(asset_id)
+                    .is_some_and(|position| position.unknown_basis)
+            }) {
+                return Err(CoreError::HoldingsUnavailable(
+                    "lot cost basis is unavailable while quantity movements remain unclassified"
+                        .into(),
+                ));
+            }
+        }
         self.snapshot_service
             .carry_lot_view_rows(&mut rows, self.today_in_user_timezone())?;
         Ok(rows)
@@ -2548,6 +2595,7 @@ mod tests {
             contract_multiplier: Decimal::ONE,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         }
     }
 

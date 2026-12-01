@@ -1,4 +1,5 @@
 pub mod allocation;
+pub use wealthfolio_portfolio_engine::UNCLASSIFIED_QUANTITY_VERSION;
 pub mod allocation_targets;
 pub mod coordinator;
 pub mod economic_events;

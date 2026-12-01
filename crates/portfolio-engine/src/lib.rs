@@ -14,6 +14,10 @@
 //! file plus [`model`].
 
 mod arith;
+
+/// Quantity-only UNKNOWN activities preserve incomplete basis through snapshots.
+/// Importers must require this accounting contract before writing these rows.
+pub const UNCLASSIFIED_QUANTITY_VERSION: u32 = 1;
 mod compile;
 mod diagnostics;
 mod engine;

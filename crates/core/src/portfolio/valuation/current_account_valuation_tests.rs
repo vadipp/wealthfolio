@@ -81,6 +81,7 @@ fn position(
         contract_multiplier: Decimal::ONE,
         cost_basis_account: None,
         cost_basis_base: None,
+        unknown_basis: false,
     }
 }
 
@@ -940,6 +941,42 @@ fn costed_position(
         total_cost_basis,
         ..position(account_id, asset_id, quantity, currency, false)
     }
+}
+
+#[test]
+fn unclassified_unquoted_position_cannot_use_an_incomplete_cost_as_its_value() {
+    let mut holding = costed_position("usd", "synthetic", dec!(10), "USD", dec!(250));
+    holding.unknown_basis = true;
+    let accounts = [account("usd", "USD")];
+    let snapshots = HashMap::from([(
+        "usd".into(),
+        snapshot(
+            "usd",
+            "USD",
+            HashMap::from([("synthetic".into(), holding)]),
+            HashMap::new(),
+        ),
+    )]);
+    let assets = HashMap::from([(
+        "synthetic".into(),
+        asset("synthetic", AssetKind::Investment),
+    )]);
+    let result = calculate_current_valuation_response_from_snapshots(
+        "all",
+        &accounts,
+        &snapshots,
+        &assets,
+        &HashMap::new(),
+        "USD",
+        Utc::now(),
+        true,
+        |_, _| Decimal::ONE,
+    );
+    assert_eq!(
+        result.summary.value_status,
+        ValuationStatus::PartialUnpriced
+    );
+    assert_eq!(result.summary.investment_market_value_base, Decimal::ZERO);
 }
 
 #[test]

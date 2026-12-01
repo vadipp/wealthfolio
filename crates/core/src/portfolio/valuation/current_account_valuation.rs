@@ -470,7 +470,9 @@ where
             // so does an option contract.
             let (cost, cost_currency) =
                 normalize_amount(position.total_cost_basis, &position.currency);
-            let book_cost = if asset.instrument_type == Some(InstrumentType::Option) {
+            let book_cost = if position.unknown_basis
+                || asset.instrument_type == Some(InstrumentType::Option)
+            {
                 None
             } else {
                 // The stored book cost is in the snapshot's currency, which

@@ -1,0 +1,108 @@
+name: Unclassified quantity accounting
+
+on:
+  push:
+    branches: ["fix/unclassified-quantity-accounting"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unclassified-accounting-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ci-accounting-cache
+          key:
+            accounting-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml')
+            }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys:
+            accounting-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - name: Prepare disposable SDK image
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          test "$(df -Pk . | awk 'NR==2 {print $4}')" -gt 15728640
+          test "$(awk '/MemAvailable:/{print $2}' /proc/meminfo)" -gt 7340032
+          docker run -d --name accounting-sdk --memory=3g --memory-swap=3g --cpus=2 --pids-limit=256 --log-driver=none rust:1.99.1-bookworm sleep 900
+          timeout --kill-after=10 850 docker exec accounting-sdk sh -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libdbus-1-dev pkg-config clang
+            rustup component add --toolchain 1.99.1 rustfmt clippy
+          '
+          docker commit accounting-sdk accounting-validation:local >/dev/null
+          docker rm -f accounting-sdk >/dev/null
+      - name: Run bounded accounting checks
+        timeout-minutes: 70
+        run: |
+          set -euo pipefail
+          mkdir -p .ci-accounting-cache/cargo .ci-accounting-cache/target .ci-accounting-cache/tmp
+          docker run -d --name accounting-check --user "$(id -u):$(id -g)" \
+            --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=6g --memory-swap=6g --cpus=2 --pids-limit=512 --log-driver=none \
+            --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+            -v "$PWD:/src" -v "$PWD/.ci-accounting-cache:/cache" -w /src \
+            -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e TMPDIR=/cache/tmp \
+            -e RUSTUP_TOOLCHAIN=1.99.1-x86_64-unknown-linux-gnu -e CARGO_BUILD_JOBS=1 \
+            -e CARGO_INCREMENTAL=0 -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_PROFILE_TEST_DEBUG=0 \
+            -e CARGO_PROFILE_DEV_CODEGEN_UNITS=16 -e CARGO_PROFILE_TEST_CODEGEN_UNITS=16 \
+            -e CARGO_PROFILE_RELEASE_DEBUG=0 -e CARGO_PROFILE_RELEASE_LTO=false -e CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+            -e RUST_TEST_THREADS=1 -e CONNECT_API_URL=http://test.local \
+            accounting-validation:local sleep 4200
+          worker_pid=$(docker inspect -f '{{.State.Pid}}' accounting-check)
+          worker_cg=$(awk -F: '$1==0 {print $3}' "/proc/$worker_pid/cgroup")
+          worker_root=/sys/fs/cgroup$worker_cg
+          printf '5368709120\n' | sudo tee "$worker_root/memory.high" >/dev/null
+          (
+            for ((tick=0;tick<4100;tick++)); do
+              charged=$(cat "$worker_root/memory.current")
+              available=$(awk '/MemAvailable:/{print $2}' /proc/meminfo)
+              if ((charged>6174015488 || available<2097152)) || ! awk '/some/{split($2,a,"=");if(a[2]>5)exit 1} /full/{split($2,a,"=");if(a[2]>2)exit 1}' /proc/pressure/memory; then
+                echo preventive_memory_or_pressure_cutoff
+                cat "$worker_root/memory.events"
+                docker stop -t 1 accounting-check >/dev/null
+                exit 1
+              fi
+              sleep 1
+            done
+            docker stop -t 1 accounting-check >/dev/null
+          ) &
+          watchdog=$!
+          trap 'kill "$watchdog" 2>/dev/null || true' EXIT
+          set +e
+          timeout --kill-after=10 4000 docker exec accounting-check sh .github/scripts/validate-unclassified-accounting.sh
+          result=$?
+          set -e
+          if test -d "$worker_root"; then cat "$worker_root/memory.events"; fi
+          test "$result" = 0
+      - name: Retain checked server artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: accounting-server
+          path: |
+            .ci-accounting-cache/target/release/wealthfolio-server
+            .ci-accounting-cache/target/release/wealthfolio-server.sha256
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain trusted compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-accounting-cache
+          key:
+            accounting-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml')
+            }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Remove disposable workers
+        if: always()
+        run: |
+          docker rm -f accounting-check accounting-sdk >/dev/null 2>&1 || true

@@ -379,6 +379,25 @@ fn action_for(activity: &Activity, diagnostics: &mut Vec<Diagnostic>) -> Action 
         _ => None,
     };
     match (activity.kind, activity.asset.clone()) {
+        (Unknown, Some(asset))
+            if matches!(
+                activity.subtype,
+                Some(Subtype::UnclassifiedIn | Subtype::UnclassifiedOut)
+            ) =>
+        {
+            Action::SecurityTransfer {
+                asset,
+                direction: if activity.subtype == Some(Subtype::UnclassifiedIn) {
+                    Direction::In
+                } else {
+                    Direction::Out
+                },
+                quantity: activity.quantity,
+                unit_price: Decimal::ZERO,
+                legacy_amount: None,
+                group: None,
+            }
+        }
         (Buy, Some(asset)) => Action::Trade {
             asset,
             side: Side::Buy,
@@ -601,6 +620,21 @@ fn flow_for(
         .map(|value| value.abs())
         .unwrap_or(Decimal::ZERO);
     match activity.kind {
+        Unknown
+            if matches!(
+                activity.subtype,
+                Some(Subtype::UnclassifiedIn | Subtype::UnclassifiedOut)
+            ) && activity.asset.is_some() =>
+        {
+            Flow {
+                boundary: Boundary::Unknown,
+                value: FlowValue::SecurityAtMarket {
+                    quantity: activity.quantity,
+                    book_basis: None,
+                    legacy_amount: None,
+                },
+            }
+        }
         Deposit | Withdrawal => Flow {
             boundary: Boundary::External,
             value: FlowValue::Cash(gross_abs),

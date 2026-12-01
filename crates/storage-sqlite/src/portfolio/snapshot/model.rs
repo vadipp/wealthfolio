@@ -173,6 +173,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn unclassified_basis_survives_the_stored_position_json_even_after_closing() {
+        let snapshot = AccountStateSnapshot {
+            account_id: "synthetic-account".into(),
+            positions: [(
+                "synthetic".into(),
+                Position {
+                    asset_id: "synthetic".into(),
+                    quantity: Decimal::ZERO,
+                    unknown_basis: true,
+                    ..Default::default()
+                },
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let row = AccountStateSnapshotDB::from(snapshot);
+        let restored = AccountStateSnapshot::try_from(row).expect("stored synthetic snapshot");
+        assert!(restored.positions["synthetic"].unknown_basis);
+        assert!(restored.positions["synthetic"].quantity.is_zero());
+    }
+
+    #[test]
     fn snapshot_basis_currency_keeps_known_provenance_and_accepts_legacy_payloads() {
         let row = AccountStateSnapshotDB::from(AccountStateSnapshot {
             base_currency: Some("CAD".into()),
@@ -368,6 +390,9 @@ impl SnapshotPositionRecord {
 
         Position {
             id: format!("POS-{}-{}", self.asset_id, account_id),
+            // Completeness is restored from the snapshot's position JSON by
+            // the repository; the normalized table stores numerical books.
+            unknown_basis: false,
             account_id: account_id.to_string(),
             asset_id: self.asset_id.clone(),
             quantity: Decimal::from_str(&self.quantity).unwrap_or_default(),

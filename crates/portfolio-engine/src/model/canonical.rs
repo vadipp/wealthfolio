@@ -195,6 +195,10 @@ impl ActivityKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Subtype {
+    /// A known quantity movement whose economic purpose and basis are unknown.
+    /// Only applies to UNKNOWN activities; ordinary UNKNOWN rows stay inert.
+    UnclassifiedIn,
+    UnclassifiedOut,
     Drip,
     StakingReward,
     DividendInKind,

@@ -65,6 +65,7 @@ struct ValuationKeyframe {
     cash: BTreeMap<Currency, Decimal>,
     net_contribution: Decimal,
     net_contribution_base: Decimal,
+    has_unknown_basis: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -76,13 +77,18 @@ struct PricedPosition {
     contract_multiplier: Decimal,
     cost_basis_account: Option<Decimal>,
     cost_basis_base: Option<Decimal>,
+    unknown_basis: bool,
 }
 
 impl PricedPosition {
     /// Legacy `Position::basis_status` as production sees it: persisted
     /// keyframes carry no lots, so the status follows the position total.
     fn basis_status(&self) -> BasisStatus {
-        if self.alternative || self.quantity.is_zero() {
+        if self.alternative {
+            BasisStatus::NotApplicable
+        } else if self.unknown_basis {
+            BasisStatus::Unknown
+        } else if self.quantity.is_zero() {
             BasisStatus::NotApplicable
         } else if !self.total_cost_basis.is_zero()
             || self.cost_basis_account.is_some_and(|cost| !cost.is_zero())
@@ -538,6 +544,7 @@ fn keyframes_for(
                                 .unwrap_or(Decimal::ONE),
                             cost_basis_account: position.cost_basis_account,
                             cost_basis_base: position.cost_basis_base,
+                            unknown_basis: false,
                         },
                     )
                 })
@@ -547,6 +554,7 @@ fn keyframes_for(
                 ValuationKeyframe {
                     date: observed.date,
                     observed: true,
+                    has_unknown_basis: false,
                     positions,
                     cash: observed.cash.clone(),
                     net_contribution: observed.net_contribution,
@@ -599,6 +607,7 @@ fn keyframes_for(
                             contract_multiplier: position.contract_multiplier,
                             cost_basis_account: position.cost_basis_account,
                             cost_basis_base: position.cost_basis_base,
+                            unknown_basis: frame.state.unknown_basis_assets.contains(asset),
                         },
                     )
                 })
@@ -608,6 +617,13 @@ fn keyframes_for(
                 ValuationKeyframe {
                     date: frame.date,
                     observed: false,
+                    has_unknown_basis: frame.state.unknown_basis_assets.iter().any(|asset| {
+                        frame
+                            .state
+                            .positions
+                            .get(asset)
+                            .is_some_and(|position| !position.alternative)
+                    }),
                     positions,
                     cash: frame.state.cash.clone(),
                     net_contribution: frame.state.net_contribution,
@@ -747,7 +763,11 @@ impl<'a> Valuer<'a> {
         let mut eligible = Decimal::ZERO;
         let mut priced = 0u32;
         let mut unpriced = 0u32;
-        let mut basis_status = BasisStatus::NotApplicable;
+        let mut basis_status = if keyframe.has_unknown_basis {
+            BasisStatus::Unknown
+        } else {
+            BasisStatus::NotApplicable
+        };
         let mut unavailable = false;
         for (asset, position) in &keyframe.positions {
             if position.alternative || position.quantity.is_zero() {
@@ -768,7 +788,7 @@ impl<'a> Valuer<'a> {
                     .is_some_and(|a| a.instrument == InstrumentClass::Option);
                 // A cost outside the kernel range makes the day unavailable,
                 // as a quoted value outside it does.
-                let at_cost = if option {
+                let at_cost = if option || position.unknown_basis {
                     None
                 } else {
                     match position_book_cost(

@@ -561,6 +561,18 @@ fn canonical_activity(
         ActivityKind::Unknown
     });
     let subtype = canonical_subtype(kind, raw.subtype.as_deref(), &raw.id, diagnostics);
+    // Unknown spellings still diagnose and stay inert. Quantity effects require
+    // an explicit UNKNOWN type, including an explicit user override to it.
+    let subtype = if kind == ActivityKind::Unknown
+        && effective_type != "UNKNOWN"
+        && matches!(
+            subtype,
+            Some(Subtype::UnclassifiedIn | Subtype::UnclassifiedOut)
+        ) {
+        None
+    } else {
+        subtype
+    };
     let currency = Currency::parse(&raw.currency).unwrap_or_else(|| {
         diagnostics.push(Diagnostic::warning(
             DiagnosticCode::MissingCurrency,
@@ -683,6 +695,8 @@ fn canonical_subtype(
         "NOTIONAL_DISTRIBUTION" => Some(Subtype::NotionalDistribution),
         "CONVERSION_OUT" => Some(Subtype::ConversionOut),
         "CONVERSION_IN" => Some(Subtype::ConversionIn),
+        "UNCLASSIFIED_IN" => Some(Subtype::UnclassifiedIn),
+        "UNCLASSIFIED_OUT" => Some(Subtype::UnclassifiedOut),
         _ => None,
     };
     if shared.is_none() {

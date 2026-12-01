@@ -4,6 +4,41 @@
 mod tests {
     use crate::portfolio::snapshot::SnapshotSource;
 
+    #[test]
+    fn unclassified_basis_survives_snapshot_serialization_and_content_comparison() {
+        use crate::portfolio::snapshot::{AccountStateSnapshot, Position};
+        let legacy = AccountStateSnapshot {
+            positions: [(
+                "synthetic".into(),
+                Position {
+                    asset_id: "synthetic".into(),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let legacy_json = serde_json::to_value(&legacy).expect("legacy snapshot");
+        assert!(legacy_json["positions"]["synthetic"]
+            .get("unknownBasis")
+            .is_none());
+        let restored: AccountStateSnapshot =
+            serde_json::from_value(legacy_json).expect("legacy-compatible snapshot");
+        assert!(!restored.positions["synthetic"].unknown_basis);
+        let mut partial = legacy.clone();
+        partial
+            .positions
+            .get_mut("synthetic")
+            .expect("position")
+            .unknown_basis = true;
+        assert!(!partial.is_content_equal(&legacy));
+        let roundtrip: AccountStateSnapshot =
+            serde_json::from_slice(&serde_json::to_vec(&partial).expect("snapshot"))
+                .expect("restore");
+        assert!(roundtrip.positions["synthetic"].unknown_basis);
+        assert!(roundtrip.is_content_equal(&partial));
+    }
+
     // ==================== SnapshotSource Serialization Tests ====================
 
     #[test]
@@ -237,6 +272,7 @@ mod tests {
                 contract_multiplier: Decimal::ONE,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             },
         );
         snapshot1.positions = positions1;
@@ -261,6 +297,7 @@ mod tests {
                 contract_multiplier: Decimal::ONE,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             },
         );
         snapshot2.positions = positions2;
@@ -297,6 +334,7 @@ mod tests {
                 contract_multiplier: Decimal::ONE,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             },
         );
         snapshot1.positions = positions1;
@@ -321,6 +359,7 @@ mod tests {
                 contract_multiplier: Decimal::ONE,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             },
         );
         snapshot2.positions = positions2;
@@ -353,6 +392,7 @@ mod tests {
             contract_multiplier: Decimal::ONE,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         };
 
         let mut first = AccountStateSnapshot::default();
@@ -399,6 +439,7 @@ mod tests {
                 contract_multiplier: Decimal::ONE,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             },
         );
         snapshot1.positions = positions1;

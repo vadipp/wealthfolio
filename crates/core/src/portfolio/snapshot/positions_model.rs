@@ -37,6 +37,10 @@ pub struct Position {
     pub id: String,
     pub account_id: String,
     pub asset_id: String,
+    /// An explicitly unclassified quantity movement leaves basis incomplete.
+    /// Persisted with the existing position JSON, including closed positions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unknown_basis: bool,
     /// Serialized as an exact decimal string (not the crate-wide f64 default) so
     /// repeated snapshot JSON round-trips don't accumulate float rounding error.
     /// Only the writer is overridden so legacy numeric JSON remains readable.
@@ -114,6 +118,7 @@ impl Default for Position {
             contract_multiplier: Decimal::ONE,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         }
     }
 }
@@ -339,7 +344,13 @@ pub enum Holding {
 
 impl Position {
     pub fn basis_status(&self) -> BasisStatus {
-        if self.is_alternative || self.quantity.is_zero() {
+        if self.is_alternative {
+            return BasisStatus::NotApplicable;
+        }
+        if self.unknown_basis {
+            return BasisStatus::Unknown;
+        }
+        if self.quantity.is_zero() {
             return BasisStatus::NotApplicable;
         }
 
@@ -395,6 +406,7 @@ impl Position {
             contract_multiplier: Decimal::ONE,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         }
     }
 
@@ -423,6 +435,7 @@ impl Position {
             contract_multiplier,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         }
     }
 

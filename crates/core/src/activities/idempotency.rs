@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 
 use crate::activities::{
     NewActivity, ACTIVITY_SUBTYPE_CONVERSION_IN, ACTIVITY_SUBTYPE_CONVERSION_OUT,
+    ACTIVITY_SUBTYPE_UNCLASSIFIED_IN, ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT, ACTIVITY_TYPE_UNKNOWN,
 };
 
 /// The activity type a key hashes. A conversion row's direction and group
@@ -25,6 +26,12 @@ pub fn idempotency_activity_type<'a>(
     group: Option<&str>,
 ) -> Cow<'a, str> {
     match NewActivity::canonicalize_subtype(subtype).as_deref() {
+        Some(
+            direction @ (ACTIVITY_SUBTYPE_UNCLASSIFIED_IN | ACTIVITY_SUBTYPE_UNCLASSIFIED_OUT),
+        ) if activity_type == ACTIVITY_TYPE_UNKNOWN => {
+            let group = group.map(str::trim).unwrap_or_default();
+            Cow::Owned(format!("{activity_type}/{direction}/{group}"))
+        }
         Some(direction @ (ACTIVITY_SUBTYPE_CONVERSION_OUT | ACTIVITY_SUBTYPE_CONVERSION_IN)) => {
             let group = group.map(str::trim).unwrap_or_default();
             Cow::Owned(format!("{activity_type}/{direction}/{group}"))
@@ -177,6 +184,19 @@ pub fn generate_manual_idempotency_key() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unclassified_quantity_direction_is_part_of_new_row_identity() {
+        use super::idempotency_activity_type;
+        assert_ne!(
+            idempotency_activity_type("UNKNOWN", Some("UNCLASSIFIED_IN"), None),
+            idempotency_activity_type("UNKNOWN", Some("UNCLASSIFIED_OUT"), None)
+        );
+        assert_eq!(idempotency_activity_type("UNKNOWN", None, None), "UNKNOWN");
+        assert_eq!(
+            idempotency_activity_type("BUY", Some("UNCLASSIFIED_IN"), None),
+            "BUY"
+        );
+    }
     use super::*;
     use chrono::TimeZone;
     use rust_decimal::prelude::FromStr;
