@@ -140,38 +140,6 @@ pub fn resolve(loaded: &LoadedFacts) -> Result<Resolved> {
     })
 }
 
-#[cfg(test)]
-mod unclassified_basis_tests {
-    use super::*;
-
-    #[test]
-    fn a_stored_closed_position_restores_the_unknown_basis_checkpoint_marker() {
-        let snapshot = AccountStateSnapshot {
-            positions: [(
-                "synthetic".into(),
-                Position {
-                    asset_id: "synthetic".into(),
-                    unknown_basis: true,
-                    ..Default::default()
-                },
-            )]
-            .into(),
-            ..Default::default()
-        };
-        let restored = account_state_from_snapshot(
-            &AccountId::new("synthetic-account"),
-            &Currency::parse("USD").expect("currency"),
-            &snapshot,
-        );
-        assert!(restored
-            .unknown_basis_assets
-            .contains(&AssetId::new("synthetic")));
-        assert!(restored.positions[&AssetId::new("synthetic")]
-            .quantity
-            .is_zero());
-    }
-}
-
 pub fn account_state_from_snapshot(
     account: &AccountId,
     currency: &Currency,
@@ -473,4 +441,36 @@ pub fn valuation_rows(
             calculated_at: now,
         })
         .collect()
+}
+
+#[cfg(test)]
+mod unclassified_basis_tests {
+    use super::*;
+
+    #[test]
+    fn a_stored_closed_position_restores_the_unknown_basis_checkpoint_marker() {
+        let snapshot = AccountStateSnapshot {
+            positions: [(
+                "synthetic".into(),
+                Position {
+                    asset_id: "synthetic".into(),
+                    unknown_basis: true,
+                    ..Default::default()
+                },
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let restored = account_state_from_snapshot(
+            &AccountId::new("synthetic-account"),
+            &Currency::parse("USD").expect("currency"),
+            &snapshot,
+        );
+        assert!(restored
+            .unknown_basis_assets
+            .contains(&AssetId::new("synthetic")));
+        assert!(restored.positions[&AssetId::new("synthetic")]
+            .quantity
+            .is_zero());
+    }
 }
