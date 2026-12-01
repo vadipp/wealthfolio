@@ -1368,6 +1368,7 @@ impl BrokerSyncServiceTrait for BrokerSyncService {
                 contract_multiplier: position.contract_multiplier,
                 cost_basis_account: None,
                 cost_basis_base: None,
+                unknown_basis: false,
             };
 
             // Brokers (e.g. Fidelity via SnapTrade) can report multiple position rows for the
@@ -2230,6 +2231,7 @@ mod tests {
             contract_multiplier: Decimal::ONE,
             cost_basis_account: None,
             cost_basis_base: None,
+            unknown_basis: false,
         }
     }
 

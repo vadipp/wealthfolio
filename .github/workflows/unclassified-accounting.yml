@@ -80,7 +80,7 @@ jobs:
           watchdog=$!
           trap 'kill "$watchdog" 2>/dev/null || true' EXIT
           set +e
-          timeout --kill-after=10 4000 docker exec accounting-check sh .github/scripts/validate-unclassified-accounting.sh
+          timeout --kill-after=10 4000 docker exec accounting-check bash .github/scripts/validate-unclassified-accounting.sh
           result=$?
           set -e
           if test -d "$worker_root"; then cat "$worker_root/memory.events"; fi
@@ -94,6 +94,10 @@ jobs:
             .ci-accounting-cache/target/release/wealthfolio-server.sha256
           if-no-files-found: error
           retention-days: 7
+      - name: Remove disposable workers
+        if: always()
+        run: |
+          docker rm -f accounting-check accounting-sdk >/dev/null 2>&1 || true
       - name: Retain trusted compiler cache
         if: always()
         uses: actions/cache/save@v4
@@ -102,7 +106,3 @@ jobs:
           key:
             accounting-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml')
             }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Remove disposable workers
-        if: always()
-        run: |
-          docker rm -f accounting-check accounting-sdk >/dev/null 2>&1 || true
