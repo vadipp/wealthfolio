@@ -5100,6 +5100,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn unclassified_holdings_keep_units_and_market_value_without_exposing_partial_costs() {
+        let account_id = "synthetic-account";
+        let asset_id = "synthetic-asset";
+        let mut position = test_position(account_id, asset_id);
+        position.unknown_basis = true;
+        let snapshot = AccountStateSnapshot {
+            account_id: account_id.into(),
+            currency: "USD".into(),
+            positions: HashMap::from([(asset_id.into(), position)]),
+            ..Default::default()
+        };
+        let service =
+            test_service(
+                snapshot,
+                vec![test_asset(asset_id, "SYN", InstrumentType::Crypto)],
+                HashMap::from([(asset_id.into(), dec!(150))]),
+            )
+            .with_lot_repository(Arc::new(MockLotRepository::new(vec![
+                test_lot_record(account_id, asset_id, "USD", dec!(100)),
+            ])));
+        let holding = service
+            .get_holding(account_id, asset_id, "USD")
+            .await
+            .unwrap()
+            .expect("known units");
+        assert_eq!(holding.quantity, Decimal::ONE);
+        assert_eq!(holding.market_value.local, Some(dec!(150)));
+        assert!(holding.lots.is_none());
+        for value in [
+            &holding.cost_basis,
+            &holding.realized_gain,
+            &holding.unrealized_gain,
+            &holding.total_gain,
+            &holding.total_return,
+            &holding.return_basis,
+        ] {
+            assert!(value
+                .as_ref()
+                .is_some_and(|amount| amount.local.is_none() && amount.base.is_none()));
+        }
+        assert!(holding.total_gain_pct.is_none());
+        assert!(holding.total_return_pct.is_none());
+    }
+
+    #[tokio::test]
     async fn get_holdings_uses_snapshot_base_cost_without_loading_lots() {
         let account_id = "acc-1";
         let asset_id = "AAPL";

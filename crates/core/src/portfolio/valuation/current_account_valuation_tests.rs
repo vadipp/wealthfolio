@@ -972,10 +972,7 @@ fn unclassified_unquoted_position_cannot_use_an_incomplete_cost_as_its_value() {
         true,
         |_, _| Decimal::ONE,
     );
-    assert_eq!(
-        result.summary.value_status,
-        ValuationStatus::PartialUnpriced
-    );
+    assert_eq!(result.summary.value_status, ValuationStatus::Unavailable);
     assert_eq!(result.summary.investment_market_value_base, Decimal::ZERO);
 }
 
