@@ -40,9 +40,17 @@ pub(super) fn read(
             )
         };
         let mut closure: HashSet<String> = requested.iter().cloned().collect();
+        // Holdings use the typed economics, status and transfer identities, not
+        // free-text notes or source provenance. Do not fetch/decode that JSON
+        // for every historical row on every read. History APIs still read the
+        // full records; nothing in storage is removed or rewritten.
+        let activity_columns = crate::activities::calculation_columns!(
+            diesel::dsl::sql::<diesel::sql_types::Nullable<diesel::sql_types::Text>>("NULL")
+        );
         let activity_rows = loop {
             let rows: Vec<ActivityDB> = activities::table
                 .filter(activities::account_id.eq_any(&closure))
+                .select(activity_columns.clone())
                 .load(conn)
                 .map_err(StorageError::from)?;
             let groups: Vec<String> = rows
@@ -116,6 +124,7 @@ pub(super) fn read(
                     .eq("SPLIT")
                     .or(activities::activity_type_override.eq("SPLIT")),
             )
+            .select(activity_columns)
             .load(conn)
             .map_err(StorageError::from)?;
         let mut seen: HashSet<String> = activity_rows.iter().map(|a| a.id.clone()).collect();

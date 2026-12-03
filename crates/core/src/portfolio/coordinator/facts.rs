@@ -50,9 +50,7 @@ impl FactSources {
         let mut closure = scope.clone();
         let mut activities = self
             .activities
-            .get_activities_by_account_ids_including_archived(
-                &scope.iter().cloned().collect::<Vec<_>>(),
-            )?;
+            .get_accounting_activities_by_account_ids(&scope.iter().cloned().collect::<Vec<_>>())?;
         let mut seen_groups: BTreeSet<String> = BTreeSet::new();
         loop {
             let new_groups: Vec<String> = activities
@@ -65,7 +63,7 @@ impl FactSources {
             }
             let partners = self
                 .activities
-                .get_activities_by_source_group_ids(&new_groups)?;
+                .get_accounting_activities_by_source_group_ids(&new_groups)?;
             let new_accounts: Vec<String> = partners
                 .iter()
                 .map(|a| a.account_id.clone())
@@ -76,7 +74,7 @@ impl FactSources {
             }
             activities.extend(
                 self.activities
-                    .get_activities_by_account_ids_including_archived(&new_accounts)?,
+                    .get_accounting_activities_by_account_ids(&new_accounts)?,
             );
         }
         let mut ids = BTreeSet::new();

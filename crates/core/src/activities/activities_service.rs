@@ -6872,6 +6872,10 @@ impl ActivityServiceTrait for ActivityService {
             .get_activities_including_archived_accounts()
     }
 
+    fn get_activity_check_facts(&self) -> Result<Vec<Activity>> {
+        self.activity_repository.get_activity_check_facts()
+    }
+
     /// Retrieves activities by account ID
     fn get_activities_by_account_id(&self, account_id: &str) -> Result<Vec<Activity>> {
         self.activity_repository

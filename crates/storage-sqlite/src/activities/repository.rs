@@ -48,8 +48,19 @@ use crate::utils::{chunk_for_sqlite, SQLITE_MAX_PARAMS_CHUNK};
 use async_trait::async_trait;
 use diesel::dsl::{max, min, sql};
 use num_traits::Zero;
+
 use sha2::{Digest, Sha256};
 use wealthfolio_spending::cash_activities::model::CashFlowBucket;
+
+// The cursor releases each source row before reading the next. Keep only the
+// metadata accounting uses, with Activity's existing JSON parsing semantics.
+fn accounting_activity(row: ActivityDB) -> Activity {
+    let mut activity = Activity::from(row);
+    activity.metadata = activity
+        .explicit_external_transfer()
+        .map(|flag| serde_json::json!({"flow": {"is_external": flag}}));
+    activity
+}
 
 /// Repository for managing activity data in the database
 pub struct ActivityRepository {
@@ -1416,6 +1427,24 @@ impl ActivityRepositoryTrait for ActivityRepository {
         Ok(activities_db.into_iter().map(Activity::from).collect())
     }
 
+    fn get_activity_check_facts(&self) -> Result<Vec<Activity>> {
+        let mut conn = get_connection(&self.pool)?;
+        // Keep the full-record reader's indexed date order and every activity,
+        // including archived counterparties. Only unused text/provenance is
+        // released as the cursor advances; no consistency check is skipped.
+        let rows = activities::table
+            .select(crate::activities::calculation_columns!(
+                activities::metadata
+            ))
+            .order(activities::activity_date.asc())
+            .load_iter::<ActivityDB, diesel::connection::DefaultLoadingMode>(&mut conn)
+            .map_err(StorageError::from)?;
+        rows.map(|row| row.map(accounting_activity))
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(StorageError::from)
+            .map_err(Into::into)
+    }
+
     fn search_activities(
         &self,
         page: i64,                                   // Page number, 0-based
@@ -1841,6 +1870,51 @@ impl ActivityRepositoryTrait for ActivityRepository {
             .map_err(StorageError::from)?;
 
         Ok(activities_db.into_iter().map(Activity::from).collect())
+    }
+
+    fn get_accounting_activities_by_account_ids(
+        &self,
+        account_ids: &[String],
+    ) -> Result<Vec<Activity>> {
+        if account_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut conn = get_connection(&self.pool)?;
+        // FactSources orders the compact closure. Sorting full source rows here
+        // could materialize provenance in a SQLite temporary sorter.
+        let rows = activities::table
+            .inner_join(accounts::table.on(activities::account_id.eq(accounts::id)))
+            .filter(activities::account_id.eq_any(account_ids))
+            .select(crate::activities::calculation_columns!(
+                activities::metadata
+            ))
+            .load_iter::<ActivityDB, diesel::connection::DefaultLoadingMode>(&mut conn)
+            .map_err(StorageError::from)?;
+        rows.map(|row| row.map(accounting_activity))
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(StorageError::from)
+            .map_err(Into::into)
+    }
+
+    fn get_accounting_activities_by_source_group_ids(
+        &self,
+        group_ids: &[String],
+    ) -> Result<Vec<Activity>> {
+        if group_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut conn = get_connection(&self.pool)?;
+        let rows = activities::table
+            .filter(activities::source_group_id.eq_any(group_ids))
+            .select(crate::activities::calculation_columns!(
+                activities::metadata
+            ))
+            .load_iter::<ActivityDB, diesel::connection::DefaultLoadingMode>(&mut conn)
+            .map_err(StorageError::from)?;
+        rows.map(|row| row.map(accounting_activity))
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(StorageError::from)
+            .map_err(Into::into)
     }
 
     fn get_split_activities_by_asset_ids(&self, asset_ids: &[String]) -> Result<Vec<Activity>> {
@@ -3532,6 +3606,123 @@ mod tests {
 
     fn insert_account(conn: &mut SqliteConnection, account_id: &str) {
         insert_account_with_archived(conn, account_id, false);
+    }
+
+    #[tokio::test]
+    async fn accounting_reads_preserve_economics_and_flow_without_materializing_provenance() {
+        let (pool, writer, _dir) = setup_db();
+        let repo = ActivityRepository::new(pool.clone(), writer);
+        let mut conn = get_connection(&pool).unwrap();
+        insert_account(&mut conn, "active");
+        insert_account_with_archived(&mut conn, "archived", true);
+        let evidence = "synthetic evidence".repeat(4096);
+        let cases = [
+            Some(serde_json::json!({"flow":{"is_external":true},"source":evidence}).to_string()),
+            Some(serde_json::json!({"flow":{"is_external":false},"source":evidence}).to_string()),
+            Some(serde_json::json!({"flow":{"is_external":1},"source":evidence}).to_string()),
+            Some(serde_json::json!({"flow":{"is_external":"true"},"source":evidence}).to_string()),
+            Some(serde_json::json!({"flow":{"is_external":null},"source":evidence}).to_string()),
+            Some(serde_json::json!({"source":evidence}).to_string()),
+            Some("invalid JSON".into()),
+            Some("null".into()),
+            Some(r#"{"flow":{"is_external":true},"flow":{"is_external":false}}"#.into()),
+            Some(r#"{"flow":{"is_external":false,"is_external":true}}"#.into()),
+            Some(r#"{"flow":true}"#.into()),
+            Some(r#"{"flow":{"is_external":[]}}"#.into()),
+            None,
+        ];
+        let expected_count = cases.len();
+        for (index, metadata) in cases.into_iter().enumerate() {
+            let row = ActivityDB {
+                id: format!("synthetic-{index}"),
+                account_id: if index % 2 == 0 { "active" } else { "archived" }.into(),
+                activity_type: "TRANSFER_IN".into(),
+                activity_type_override: Some("DEPOSIT".into()),
+                source_type: Some("synthetic".into()),
+                subtype: Some("synthetic".into()),
+                status: "POSTED".into(),
+                activity_date: "2025-01-01T00:00:00Z".into(),
+                settlement_date: Some("2025-01-02T00:00:00Z".into()),
+                quantity: Some("2".into()),
+                unit_price: Some("3".into()),
+                amount: Some("6".into()),
+                fee: Some("1".into()),
+                tax: Some("0.5".into()),
+                currency: "USD".into(),
+                fx_rate: Some("1.2".into()),
+                notes: Some("synthetic note".repeat(4096)),
+                metadata,
+                source_system: Some("synthetic".into()),
+                source_record_id: Some(format!("record-{index}")),
+                source_group_id: Some("synthetic-group".into()),
+                idempotency_key: Some(format!("key-{index}")),
+                is_user_modified: 1,
+                needs_review: 1,
+                created_at: "2025-01-01T00:00:00Z".into(),
+                updated_at: "2025-01-02T00:00:00Z".into(),
+                ..ActivityDB::default()
+            };
+            diesel::insert_into(activities::table)
+                .values(&row)
+                .execute(&mut conn)
+                .unwrap();
+        }
+        drop(conn);
+        let ids = ["active".into(), "archived".into()];
+        let full = repo
+            .get_activities_by_account_ids_including_archived(&ids)
+            .unwrap();
+        assert_eq!(full.len(), expected_count);
+        for slim in [
+            repo.get_accounting_activities_by_account_ids(&ids).unwrap(),
+            repo.get_accounting_activities_by_source_group_ids(&["synthetic-group".into()])
+                .unwrap(),
+            repo.get_activity_check_facts().unwrap(),
+        ] {
+            assert_eq!(
+                slim.len(),
+                full.len(),
+                "archived counterparties remain available"
+            );
+            for activity in slim {
+                let original = full.iter().find(|row| row.id == activity.id).unwrap();
+                assert_eq!(
+                    activity.explicit_external_transfer(),
+                    original.explicit_external_transfer()
+                );
+                assert!(activity.notes.is_none(), "calculation does not need notes");
+                let mut expected = original.clone();
+                expected.notes = None;
+                expected.metadata = original
+                    .explicit_external_transfer()
+                    .map(|flag| serde_json::json!({"flow":{"is_external":flag}}));
+                assert_eq!(
+                    serde_json::to_value(&activity).unwrap(),
+                    serde_json::to_value(expected).unwrap()
+                );
+                let stored = repo.get_activity(&original.id).unwrap();
+                assert_eq!(
+                    serde_json::to_value(stored).unwrap(),
+                    serde_json::to_value(original).unwrap(),
+                    "full history remains intact"
+                );
+            }
+        }
+        assert!(repo
+            .get_accounting_activities_by_account_ids(&[])
+            .unwrap()
+            .is_empty());
+        assert!(repo
+            .get_accounting_activities_by_source_group_ids(&[])
+            .unwrap()
+            .is_empty());
+        let full_checks = repo.get_activities_including_archived_accounts().unwrap();
+        let compact_checks = repo.get_activity_check_facts().unwrap();
+        assert_eq!(
+            full_checks.iter().map(|row| &row.id).collect::<Vec<_>>(),
+            compact_checks.iter().map(|row| &row.id).collect::<Vec<_>>(),
+            "diagnostics retain the full reader's date order, including ties"
+        );
     }
 
     /// Callers tell a missing activity from a failed read by the error kind, so

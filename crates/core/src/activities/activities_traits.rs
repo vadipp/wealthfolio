@@ -71,6 +71,30 @@ pub trait ActivityRepositoryTrait: Send + Sync {
         Ok(activities)
     }
     fn get_activities_by_account_ids(&self, account_ids: &[String]) -> Result<Vec<Activity>>;
+    /// Calculation facts, including archived transfer counterparties. Storage may
+    /// omit notes and provenance, but must preserve all typed fields and the
+    /// optional boolean `metadata.flow.is_external` used by transfer accounting.
+    /// Ordering is unspecified; fact loading sorts after expanding the closure.
+    fn get_accounting_activities_by_account_ids(
+        &self,
+        account_ids: &[String],
+    ) -> Result<Vec<Activity>> {
+        self.get_activities_by_account_ids_including_archived(account_ids)
+    }
+    /// Calculation facts for opaque transfer groups, with the same projection
+    /// contract as `get_accounting_activities_by_account_ids`.
+    fn get_accounting_activities_by_source_group_ids(
+        &self,
+        group_ids: &[String],
+    ) -> Result<Vec<Activity>> {
+        self.get_activities_by_source_group_ids(group_ids)
+    }
+    /// All activity facts for consistency checks, archived accounts included.
+    /// Preserve typed fields, order and explicit external-transfer flags; notes
+    /// and other provenance are not consumed by these diagnostics.
+    fn get_activity_check_facts(&self) -> Result<Vec<Activity>> {
+        self.get_activities_including_archived_accounts()
+    }
     /// The ledger's fields of the activities `get_activities_by_account_ids`
     /// returns. Storage reads only those columns; the default converts whole
     /// activities.
@@ -421,6 +445,11 @@ pub trait ActivityServiceTrait: Send + Sync {
     fn get_activities(&self) -> Result<Vec<Activity>>;
     /// Returns activities from both active and archived accounts.
     fn get_activities_including_archived_accounts(&self) -> Result<Vec<Activity>>;
+    /// Activity facts consumed by Health Center consistency checks. Full history
+    /// and fix operations continue to use the original record reads.
+    fn get_activity_check_facts(&self) -> Result<Vec<Activity>> {
+        self.get_activities_including_archived_accounts()
+    }
     fn get_activities_by_account_id(&self, account_id: &str) -> Result<Vec<Activity>>;
     fn get_activities_by_account_ids(&self, account_ids: &[String]) -> Result<Vec<Activity>>;
     fn get_trading_activities(&self) -> Result<Vec<Activity>>;

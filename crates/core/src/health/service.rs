@@ -705,7 +705,7 @@ impl HealthService {
             // A transfer's other side can sit in an archived account, so pairs are
             // resolved over every account; the checks read non-archived accounts.
             let every_activity = activity_service
-                .get_activities_including_archived_accounts()
+                .get_activity_check_facts()
                 .unwrap_or_else(|e| {
                     warn!("Failed to load activities for Health checks: {}", e);
                     Vec::new()

@@ -560,6 +560,60 @@ mod tests {
         NaiveDate::from_ymd_opt(2025, 1, day).unwrap()
     }
 
+    #[tokio::test]
+    async fn holdings_read_does_not_materialize_activity_provenance() {
+        use crate::schema::activities;
+        let db = setup();
+        let store = ProjectionStore::new(db.pool.clone(), db.writer.clone());
+        let metadata = serde_json::json!({
+            "flow": {"is_external": true},
+            "source": {"audit": "synthetic evidence".repeat(4096)}
+        })
+        .to_string();
+        let notes = "synthetic note".repeat(4096);
+        let mut conn = get_connection(&db.pool).unwrap();
+        diesel::update(activities::table.filter(activities::id.eq("sell-1")))
+            .set((
+                activities::asset_id.eq(Some("AAPL")),
+                activities::quantity.eq(Some("2")),
+                activities::amount.eq(Some("20")),
+                activities::metadata.eq(Some(&metadata)),
+                activities::notes.eq(Some(&notes)),
+            ))
+            .execute(&mut conn)
+            .unwrap();
+        drop(conn);
+
+        let read = store
+            .holdings_read(&["acc1".into()], date(5), None)
+            .unwrap();
+        let activity = &read.activities[0];
+        assert_eq!(activity.id, "sell-1");
+        assert_eq!(activity.effective_type(), "SELL");
+        assert_eq!(activity.quantity, Some(Decimal::from(2)));
+        assert_eq!(activity.amount, Some(Decimal::from(20)));
+        assert!(
+            activity.metadata.is_none(),
+            "holdings do not use provenance JSON"
+        );
+        assert!(
+            activity.notes.is_none(),
+            "holdings do not use free-text notes"
+        );
+
+        let mut conn = get_connection(&db.pool).unwrap();
+        let stored: (Option<String>, Option<String>) = activities::table
+            .find("sell-1")
+            .select((activities::metadata, activities::notes))
+            .first(&mut conn)
+            .unwrap();
+        assert_eq!(
+            stored,
+            (Some(metadata), Some(notes)),
+            "source evidence stays stored intact"
+        );
+    }
+
     fn snapshot(day: u32, quantity: &str) -> AccountStateSnapshot {
         let mut positions = HashMap::new();
         positions.insert(
