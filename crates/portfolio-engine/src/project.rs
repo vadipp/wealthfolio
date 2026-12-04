@@ -21,7 +21,7 @@ use crate::model::*;
 use crate::resolve::FxResolver;
 use crate::scope::transfer_closure;
 
-/// Positions below this effective quantity are treated as closed.
+/// Split-rounding and diagnostic threshold, not a cutoff for native units.
 pub(crate) const QUANTITY_THRESHOLD: Decimal = Decimal::from_parts(1, 0, 0, false, 8);
 
 /// Significant digits HIFO ranks costs per unit at (`relief_order`): enough to
@@ -1686,9 +1686,11 @@ impl Projector<'_> {
             .map(|lot| lot.quantity.is_sign_negative())
             .unwrap_or(false);
         let staged_abs: Decimal = lots.iter().map(|l| l.effective_quantity().abs()).sum();
-        // A shortfall below the fold's dust (a split's rounding) is none. A
-        // short arrives in full too, the lacked units as a short (rules R2.5).
-        let missing = if !is_significant(quantity - staged_abs) {
+        // A paired leg can have proportional or split-rounding residue;
+        // retain its existing no-top-up rule below the dust threshold.
+        // An unpaired receipt books all recorded units, however small.
+        // A short arrives in full too (rules R2.5).
+        let missing = if paired && !is_significant(quantity - staged_abs) {
             Decimal::ZERO
         } else {
             (quantity - staged_abs).max(Decimal::ZERO)
@@ -3538,15 +3540,23 @@ fn recalculate_aggregates(
     let cost_basis: Decimal = position.lots.iter().map(|l| l.cost_basis).sum();
     position.quantity = quantity;
     position.total_cost_basis = cost_basis;
+    // Native units have not undergone split division/rounding. A small
+    // remainder is still inventory, with its remaining acquisition basis.
+    let significant = !quantity.is_zero()
+        && (is_significant(quantity)
+            || position
+                .lots
+                .iter()
+                .all(|lot| lot.split_ratio == Decimal::ONE));
     if allows_negative && quantity.is_sign_negative() {
-        if is_significant(quantity) {
+        if significant {
             position.average_cost =
                 checked(arith::div(cost_basis.abs(), quantity.abs()), "average cost")?;
         } else {
             position.quantity = Decimal::ZERO;
             position.average_cost = Decimal::ZERO;
         }
-    } else if quantity.is_sign_positive() && is_significant(quantity) {
+    } else if quantity.is_sign_positive() && significant {
         position.average_cost = checked(arith::div(cost_basis, quantity), "average cost")?;
     } else {
         position.quantity = Decimal::ZERO;
@@ -3789,13 +3799,17 @@ fn relieve(
         removed_lots: Vec::new(),
         fully_consumed: Vec::new(),
     };
-    if !is_significant(available) || available <= Decimal::ZERO {
+    let unsplit = position
+        .lots
+        .iter()
+        .all(|lot| lot.split_ratio == Decimal::ONE);
+    if available <= Decimal::ZERO || (!unsplit && !is_significant(available)) {
         return Ok(empty);
     }
     sort_lots(position);
     let to_reduce = requested.min(available);
     let taken = units_taken(&position.lots, side_ok, to_reduce, method)?;
-    // A lot left with less than the dust closes. Under WAC every lot keeps a
+    // A split-scaled lot left with less than the dust closes. Under WAC every lot keeps a
     // share, so dust is the side's: its lots close only when what the side
     // keeps is dust.
     let lot_dust_closes = method != CostBasisMethod::Wac || !is_significant(available - to_reduce);
@@ -3861,11 +3875,12 @@ fn relieve(
         }
         quantity_reduced += consume;
         let remaining = lot.quantity - removed_signed;
-        let consumed = if negative {
-            remaining >= Decimal::ZERO
-        } else {
-            remaining <= Decimal::ZERO
-        } || (lot_dust_closes && !is_significant(remaining));
+        let consumed =
+            if negative {
+                remaining >= Decimal::ZERO
+            } else {
+                remaining <= Decimal::ZERO
+            } || (lot_dust_closes && ratio != Decimal::ONE && !is_significant(remaining));
         if consumed {
             fully_consumed.push(lot);
         } else {

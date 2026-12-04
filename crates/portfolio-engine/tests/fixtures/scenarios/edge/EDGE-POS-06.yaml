@@ -7,7 +7,7 @@ intent: >
   acc-b shorts 1 x on 01-04 and sends the short to acc-a on 01-05 (rules
   R2.5). Arriving into acc-a's long, it covers the 0.999…9 units
   (NOM-TXF-04); the 1e-28 short left over is below the fold's dust (1e-8)
-  and opens nothing, as a lot left below it is closed (EDGE-POS-03). acc-a
+  and opens nothing under the split-rounding policy. acc-a
   then buys 2 x on 01-06 with no intent: it holds no short to cover. acc-b
   buys 1 x on 01-06 and sends it to acc-a on 01-07.
 markers: [K]

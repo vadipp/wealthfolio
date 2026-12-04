@@ -1,14 +1,10 @@
 id: EDGE-POS-03
-title: Position below QUANTITY_THRESHOLD after a trade (1e-8 dust)
+title: Native units below the display dust threshold remain inventory
 intent: >
-  Two dust shapes around `is_quantity_significant` (threshold 1e-8).
-  `frac`: buy 1.000000005 then sell 1 - the residual 0.000000005 is
-  insignificant, so `reduce_lots_fifo` consumes the lot ENTIRELY (closed
-  lot, disposal for the sold 1 unit), silently dropping the residual
-  0.0000005 of cost basis; the position aggregates go to zero with NO lots
-  retained. `dust`: a standalone buy of 0.000000005 - the lot IS retained
-  but `recalculate_aggregates` zeroes quantity, cost basis and average cost
-  because the total is insignificant. Both are current behavior, pinned.
+  Two native-unit shapes below 1e-8. `frac`: buy 1.000000005 then sell 1;
+  retain the remaining 0.000000005 units and their 0.0000005 cost basis.
+  `dust`: retain a standalone buy of 0.000000005 units and its cost basis.
+  A display threshold must not discard source inventory or invested money.
 policy:
   base_currency: USD
   timezone: UTC
@@ -57,22 +53,11 @@ quotes:
   - { asset: frac, day: 2025-01-03, close: 100 }
   - { asset: dust, day: 2025-01-03, close: 100 }
 expected_notes: >
-  01-03: cash 899.999999; frac position quantity 1.000000005, basis
-  100.0000005; dust position quantity 0, average_cost 0, total_cost_basis
-  0 (aggregates zeroed) while lot buy-dust remains with remaining_quantity
-  0.000000005 and remaining_cost_basis 0.0000005; the dust position keeps
-  cost_basis_account/base 0.0000005, but the keyframe cost_basis (100.0000005)
-  skips the zero-aggregate position, by the book-cost rule valuation uses
-  too. 01-06: cash
-  999.999999; frac position quantity 0 with NO lots; lot buy-frac is CLOSED
-  (original_quantity 1.000000005, close_activity sell-frac); disposal
-  sell-frac quantity 1, proceeds 100, cost_basis 100 (prorated 100.0000005 x
-  1/1.000000005), realized 0. Valuations: dust (zero quantity) and closed
-  frac contribute nothing and the cost_basis skips the zero-aggregate dust
-  position (0 from 01-06, on the keyframe as on the valuation);
-  01-03 investment 100.0000005, total 999.9999995; 01-06 onward cash-only
-  999.999999 (the 0.0000005 dust residual is the missing money). NOTE: the
-  golden is rendered at 8 dp with half-even rounding, so 1.000000005 prints
-  as 1 and 0.000000005 prints as 0 (the dust lot shows
-  original/remaining_quantity 0) - only the cost columns (7 dp) reveal the
-  dust.
+  01-03: cash 899.999999; frac quantity 1.000000005, basis 100.0000005;
+  dust quantity 0.000000005, basis 0.0000005; investment 100.000001.
+  01-06: cash 999.999999; each position retains 0.000000005 units with
+  basis 0.0000005, average cost 100, and an open acquisition lot. The
+  disposal sells exactly 1 unit, proceeds 100, basis 100, realized 0.
+  Total value and book basis remain 1000 throughout. The golden renders
+  quantities at 8 dp with half-even rounding, so these tiny quantities
+  print as 0; exact-unit assertions live in native_unit_precision.rs.

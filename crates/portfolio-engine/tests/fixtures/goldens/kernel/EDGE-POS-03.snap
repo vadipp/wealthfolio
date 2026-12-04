@@ -38,20 +38,20 @@ baseline:
             USD: "899.999999"
           cash_total_account_currency: "899.999999"
           cash_total_base_currency: "899.999999"
-          cost_basis: "100.0000005"
+          cost_basis: "100.000001"
           date: 2025-01-03
           net_contribution: "1000"
           net_contribution_base: "1000"
           positions:
             dust:
-              average_cost: "0"
+              average_cost: "100"
               contract_multiplier: "1"
               cost_basis_account: "0.0000005"
               cost_basis_base: "0.0000005"
               currency: USD
               is_alternative: false
               quantity: "0"
-              total_cost_basis: "0"
+              total_cost_basis: "0.0000005"
             frac:
               average_cost: "100"
               contract_multiplier: "1"
@@ -66,29 +66,29 @@ baseline:
             USD: "999.999999"
           cash_total_account_currency: "999.999999"
           cash_total_base_currency: "999.999999"
-          cost_basis: "0"
+          cost_basis: "0.000001"
           date: 2025-01-06
           net_contribution: "1000"
           net_contribution_base: "1000"
           positions:
             dust:
-              average_cost: "0"
+              average_cost: "100"
               contract_multiplier: "1"
               cost_basis_account: "0.0000005"
               cost_basis_base: "0.0000005"
               currency: USD
               is_alternative: false
               quantity: "0"
-              total_cost_basis: "0"
+              total_cost_basis: "0.0000005"
             frac:
-              average_cost: "0"
+              average_cost: "100"
               contract_multiplier: "1"
-              cost_basis_account: ~
-              cost_basis_base: ~
+              cost_basis_account: "0.0000005"
+              cost_basis_base: "0.0000005"
               currency: USD
               is_alternative: false
               quantity: "0"
-              total_cost_basis: "0"
+              total_cost_basis: "0.0000005"
           source: CALCULATED
       lots:
         - asset_id: dust
@@ -116,23 +116,23 @@ baseline:
           tax_allocated_base: "0"
         - asset_id: frac
           base_currency: USD
-          close_activity_id: sell-frac
-          close_date: 2025-01-06
+          close_activity_id: ~
+          close_date: ~
           cost_per_unit: "100"
           currency: USD
           fee_allocated: "0"
           fee_allocated_base: "0"
-          fx_rate_to_account: ~
+          fx_rate_to_account: "1"
           fx_rate_to_base: "1"
           id: buy-frac
-          is_closed: true
+          is_closed: false
           open_activity_id: buy-frac
           open_date: 2025-01-03
           original_cost_basis: "100.0000005"
           original_cost_basis_base: "100.0000005"
           original_quantity: "1"
-          remaining_cost_basis: "0"
-          remaining_cost_basis_base: "0"
+          remaining_cost_basis: "0.0000005"
+          remaining_cost_basis_base: "0.0000005"
           remaining_quantity: "0"
           split_ratio: "1"
           tax_allocated: "0"
@@ -201,11 +201,11 @@ baseline:
                   value: "0"
               unavailable_reason: ~
           risk:
-            drawdown_duration_days: 4
+            drawdown_duration_days: 1
             max_drawdown: "0"
             peak_date: 2025-01-02
             recovery_date: ~
-            trough_date: 2025-01-06
+            trough_date: 2025-01-03
             volatility: "0"
           summary:
             amount: "0"
@@ -236,124 +236,124 @@ baseline:
           total_value_base: "1000"
           value_status: complete
         - basis_status: complete
-          book_basis: "999.9999995"
-          book_basis_base: "999.9999995"
+          book_basis: "1000"
+          book_basis_base: "1000"
           cash_balance: "899.999999"
           cash_balance_base: "899.999999"
-          cost_basis: "100.0000005"
-          cost_basis_base: "100.0000005"
+          cost_basis: "100.000001"
+          cost_basis_base: "100.000001"
           date: 2025-01-03
           external_flow_source: NO_FLOW
           external_inflow_base: "0"
           external_outflow_base: "0"
           fx_rate_to_base: "1"
-          investment_market_value: "100.0000005"
-          investment_market_value_base: "100.0000005"
+          investment_market_value: "100.000001"
+          investment_market_value_base: "100.000001"
           net_contribution: "1000"
           net_contribution_base: "1000"
-          performance_eligible_value_base: "999.9999995"
-          total_value: "999.9999995"
-          total_value_base: "999.9999995"
+          performance_eligible_value_base: "1000"
+          total_value: "1000"
+          total_value_base: "1000"
           value_status: complete
         - basis_status: complete
-          book_basis: "999.9999995"
-          book_basis_base: "999.9999995"
+          book_basis: "1000"
+          book_basis_base: "1000"
           cash_balance: "899.999999"
           cash_balance_base: "899.999999"
-          cost_basis: "100.0000005"
-          cost_basis_base: "100.0000005"
+          cost_basis: "100.000001"
+          cost_basis_base: "100.000001"
           date: 2025-01-04
           external_flow_source: NO_FLOW
           external_inflow_base: "0"
           external_outflow_base: "0"
           fx_rate_to_base: "1"
-          investment_market_value: "100.0000005"
-          investment_market_value_base: "100.0000005"
+          investment_market_value: "100.000001"
+          investment_market_value_base: "100.000001"
           net_contribution: "1000"
           net_contribution_base: "1000"
-          performance_eligible_value_base: "999.9999995"
-          total_value: "999.9999995"
-          total_value_base: "999.9999995"
+          performance_eligible_value_base: "1000"
+          total_value: "1000"
+          total_value_base: "1000"
           value_status: complete
         - basis_status: complete
-          book_basis: "999.9999995"
-          book_basis_base: "999.9999995"
+          book_basis: "1000"
+          book_basis_base: "1000"
           cash_balance: "899.999999"
           cash_balance_base: "899.999999"
-          cost_basis: "100.0000005"
-          cost_basis_base: "100.0000005"
+          cost_basis: "100.000001"
+          cost_basis_base: "100.000001"
           date: 2025-01-05
           external_flow_source: NO_FLOW
           external_inflow_base: "0"
           external_outflow_base: "0"
           fx_rate_to_base: "1"
-          investment_market_value: "100.0000005"
-          investment_market_value_base: "100.0000005"
+          investment_market_value: "100.000001"
+          investment_market_value_base: "100.000001"
           net_contribution: "1000"
           net_contribution_base: "1000"
-          performance_eligible_value_base: "999.9999995"
-          total_value: "999.9999995"
-          total_value_base: "999.9999995"
+          performance_eligible_value_base: "1000"
+          total_value: "1000"
+          total_value_base: "1000"
           value_status: complete
-        - basis_status: notApplicable
-          book_basis: "999.999999"
-          book_basis_base: "999.999999"
+        - basis_status: complete
+          book_basis: "1000"
+          book_basis_base: "1000"
           cash_balance: "999.999999"
           cash_balance_base: "999.999999"
-          cost_basis: "0"
-          cost_basis_base: "0"
+          cost_basis: "0.000001"
+          cost_basis_base: "0.000001"
           date: 2025-01-06
           external_flow_source: NO_FLOW
           external_inflow_base: "0"
           external_outflow_base: "0"
           fx_rate_to_base: "1"
-          investment_market_value: "0"
-          investment_market_value_base: "0"
+          investment_market_value: "0.000001"
+          investment_market_value_base: "0.000001"
           net_contribution: "1000"
           net_contribution_base: "1000"
-          performance_eligible_value_base: "999.999999"
-          total_value: "999.999999"
-          total_value_base: "999.999999"
+          performance_eligible_value_base: "1000"
+          total_value: "1000"
+          total_value_base: "1000"
           value_status: complete
-        - basis_status: notApplicable
-          book_basis: "999.999999"
-          book_basis_base: "999.999999"
+        - basis_status: complete
+          book_basis: "1000"
+          book_basis_base: "1000"
           cash_balance: "999.999999"
           cash_balance_base: "999.999999"
-          cost_basis: "0"
-          cost_basis_base: "0"
+          cost_basis: "0.000001"
+          cost_basis_base: "0.000001"
           date: 2025-01-07
           external_flow_source: NO_FLOW
           external_inflow_base: "0"
           external_outflow_base: "0"
           fx_rate_to_base: "1"
-          investment_market_value: "0"
-          investment_market_value_base: "0"
+          investment_market_value: "0.000001"
+          investment_market_value_base: "0.000001"
           net_contribution: "1000"
           net_contribution_base: "1000"
-          performance_eligible_value_base: "999.999999"
-          total_value: "999.999999"
-          total_value_base: "999.999999"
+          performance_eligible_value_base: "1000"
+          total_value: "1000"
+          total_value_base: "1000"
           value_status: complete
-        - basis_status: notApplicable
-          book_basis: "999.999999"
-          book_basis_base: "999.999999"
+        - basis_status: complete
+          book_basis: "1000"
+          book_basis_base: "1000"
           cash_balance: "999.999999"
           cash_balance_base: "999.999999"
-          cost_basis: "0"
-          cost_basis_base: "0"
+          cost_basis: "0.000001"
+          cost_basis_base: "0.000001"
           date: 2025-01-08
           external_flow_source: NO_FLOW
           external_inflow_base: "0"
           external_outflow_base: "0"
           fx_rate_to_base: "1"
-          investment_market_value: "0"
-          investment_market_value_base: "0"
+          investment_market_value: "0.000001"
+          investment_market_value_base: "0.000001"
           net_contribution: "1000"
           net_contribution_base: "1000"
-          performance_eligible_value_base: "999.999999"
-          total_value: "999.999999"
-          total_value_base: "999.999999"
+          performance_eligible_value_base: "1000"
+          total_value: "1000"
+          total_value_base: "1000"
           value_status: complete
   diagnostics: []
   portfolio:
@@ -420,11 +420,11 @@ baseline:
               value: "0"
           unavailable_reason: ~
       risk:
-        drawdown_duration_days: 4
+        drawdown_duration_days: 1
         max_drawdown: "0"
         peak_date: 2025-01-02
         recovery_date: ~
-        trough_date: 2025-01-06
+        trough_date: 2025-01-03
         volatility: "0"
       summary:
         amount: "0"
