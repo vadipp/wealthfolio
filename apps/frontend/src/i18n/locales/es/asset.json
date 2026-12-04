@@ -1092,5 +1092,10 @@
     "paused": "Sincronización pausada tras errores repetidos",
     "pending": "Aún no se ha sincronizado ninguna cotización del proveedor",
     "no_data": "Aún no hay datos disponibles del proveedor"
+  },
+  "zeroValuation": {
+    "title": "Valoración cero",
+    "description": "Valorar este activo en cero desde la fecha seleccionada. Se conservan cantidades y operaciones. Un precio manual posterior o eliminar esta entrada revierte la reducción. El historial anterior ausente y el coste desconocido siguen sin estar disponibles.",
+    "reason": "Motivo de la reducción"
   }
 }

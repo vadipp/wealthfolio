@@ -13,6 +13,87 @@
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn historical_window_keeps_an_old_write_down_and_later_manual_reversal() {
+        let quote = |month, day, close, source: &str, notes| Quote {
+            asset_id: "synthetic".into(),
+            currency: "USD".into(),
+            timestamp: Utc.with_ymd_and_hms(2025, month, day, 0, 0, 0).unwrap(),
+            close,
+            data_source: source.into(),
+            notes,
+            ..Default::default()
+        };
+        let zero = quote(
+            1,
+            5,
+            Decimal::ZERO,
+            "MANUAL",
+            Some("[zero-valuation] Synthetic reason".into()),
+        );
+        let provider_seed = quote(3, 31, Decimal::ONE, "YAHOO", None);
+        let mut rows = vec![
+            provider_seed.clone(),
+            quote(4, 1, Decimal::ONE, "YAHOO", None),
+        ];
+        let store = MockQuoteStore::with_quotes(vec![zero, provider_seed]);
+        let symbols = HashSet::from(["synthetic".to_string()]);
+        let start = NaiveDate::from_ymd_opt(2025, 4, 1).unwrap();
+        let end = NaiveDate::from_ymd_opt(2025, 4, 2).unwrap();
+        append_historical_seed_quotes(&store, &symbols, start, &HashMap::new(), &mut rows).unwrap();
+        let filled = fill_missing_quotes(&rows, &symbols, start, end);
+        assert_eq!(filled.len(), 2);
+        assert!(filled.iter().all(Quote::is_explicit_zero_valuation));
+        rows.push(quote(4, 2, Decimal::from(4), "MANUAL", None));
+        let reversed = fill_missing_quotes(&rows, &symbols, start, end);
+        assert!(reversed[0].is_explicit_zero_valuation());
+        assert_eq!(reversed[1].close, Decimal::from(4));
+    }
+    #[test]
+    fn explicit_zero_override_is_dated_and_reversed_only_by_manual_price() {
+        use crate::quotes::service::apply_zero_valuation_override;
+        let make = |day, price, source: &str, notes| Quote {
+            asset_id: "synthetic".into(),
+            timestamp: Utc.with_ymd_and_hms(2025, 1, day, 0, 0, 0).unwrap(),
+            close: price,
+            data_source: source.into(),
+            notes,
+            ..Default::default()
+        };
+        let zero = make(
+            5,
+            Decimal::ZERO,
+            "MANUAL",
+            Some("[zero-valuation] Synthetic reason".into()),
+        );
+        let store = MockQuoteStore::with_quotes(vec![zero.clone()]);
+        let provider = make(8, Decimal::ONE, "YAHOO", None);
+        let mut selected = provider.clone();
+        apply_zero_valuation_override(
+            &store,
+            &mut selected,
+            NaiveDate::from_ymd_opt(2025, 1, 4).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(selected, provider);
+        apply_zero_valuation_override(
+            &store,
+            &mut selected,
+            NaiveDate::from_ymd_opt(2025, 1, 8).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(selected, zero);
+        store.add_quote(make(9, Decimal::ONE, "MANUAL", None));
+        selected = make(10, Decimal::from(2), "YAHOO", None);
+        let expected = selected.clone();
+        apply_zero_valuation_override(
+            &store,
+            &mut selected,
+            NaiveDate::from_ymd_opt(2025, 1, 10).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(selected, expected);
+    }
     use crate::errors::{DatabaseError, Result};
     use crate::quotes::service::{append_historical_seed_quotes, fill_missing_quotes};
     use crate::quotes::{

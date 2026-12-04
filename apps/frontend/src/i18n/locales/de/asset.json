@@ -1076,5 +1076,10 @@
     "paused": "Synchronisierung nach wiederholten Fehlern pausiert",
     "pending": "Noch kein Anbieterkurs synchronisiert",
     "no_data": "Noch keine Daten vom Anbieter verfügbar"
+  },
+  "zeroValuation": {
+    "title": "Nullbewertung",
+    "description": "Dieses Vermögen ab dem gewählten Datum mit null bewerten. Mengen und Transaktionen bleiben erhalten. Ein späterer manueller Preis oder das Löschen dieses Eintrags hebt die Abschreibung auf. Fehlende frühere Kurse und unbekannte Anschaffungskosten bleiben nicht verfügbar.",
+    "reason": "Grund der Abschreibung"
   }
 }

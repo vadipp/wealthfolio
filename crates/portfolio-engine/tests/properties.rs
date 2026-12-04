@@ -68,6 +68,7 @@ fn p_det_input_order_is_irrelevant() {
             .quotes
             .iter()
             .map(|q| RawQuote {
+                zero_valuation: false,
                 close: q.close * Decimal::new(101, 2),
                 source: "BROKER".into(),
                 ..q.clone()

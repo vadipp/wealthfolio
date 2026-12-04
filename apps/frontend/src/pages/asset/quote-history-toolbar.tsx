@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@wealthfolio/ui";
 
 interface QuoteHistoryToolbarProps {
+  zeroValuationAction?: ReactNode;
   selectedRowCount: number;
   hasUnsavedChanges: boolean;
   dirtyCount: number;
@@ -29,6 +30,7 @@ interface QuoteHistoryToolbarProps {
 }
 
 export function QuoteHistoryToolbar({
+  zeroValuationAction,
   selectedRowCount,
   hasUnsavedChanges,
   dirtyCount,
@@ -46,15 +48,16 @@ export function QuoteHistoryToolbar({
   const trackingRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       {/* Left: action buttons */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {isManualDataSource && (
           <>
             <Button variant="default" size="sm" onClick={onAddRow} disabled={isAddDisabled}>
               <Icons.Plus className="me-1.5 h-4 w-4" />
               {t("asset:quoteToolbar.add")}
             </Button>
+            {zeroValuationAction}
 
             <Link
               to="/settings/market-data/import"

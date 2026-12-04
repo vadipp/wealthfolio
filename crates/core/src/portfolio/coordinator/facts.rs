@@ -318,6 +318,7 @@ pub(super) fn raw_quote(q: &crate::quotes::Quote) -> RawQuote {
         close: q.close,
         currency: q.currency.clone(),
         source: q.data_source.clone(),
+        zero_valuation: q.is_explicit_zero_valuation(),
     }
 }
 
@@ -441,7 +442,7 @@ pub(crate) async fn replace_unusable_quotes(
             pairs.get(*id).is_some_and(|pair| {
                 std::iter::once(&pair.latest)
                     .chain(&pair.previous)
-                    .any(|quote| !engine::is_usable_close(quote.close))
+                    .any(|quote| !quote.is_usable_valuation())
             })
         })
         .cloned()
@@ -457,7 +458,7 @@ pub(crate) async fn replace_unusable_quotes(
                 let mut history = quotes.get_historical_quotes(&asset_id)?;
                 history.retain(|quote| {
                     as_of.is_none_or(|day| quote.timestamp.date_naive() <= day)
-                        && engine::is_usable_close(quote.close)
+                        && quote.is_usable_valuation()
                 });
                 history.sort_by_key(|quote| std::cmp::Reverse(quote.timestamp));
                 let mut newest = history.into_iter();

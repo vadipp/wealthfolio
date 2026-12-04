@@ -1092,5 +1092,10 @@
     "paused": "Sincronizzazione sospesa dopo errori ripetuti",
     "pending": "Nessuna quotazione del fornitore è stata ancora sincronizzata",
     "no_data": "Nessun dato ancora disponibile dal fornitore"
+  },
+  "zeroValuation": {
+    "title": "Valutazione a zero",
+    "description": "Valuta questo asset a zero dalla data selezionata. Quantità e operazioni restano invariate. Un prezzo manuale successivo o la rimozione di questa voce annulla la svalutazione. Lo storico precedente mancante e il costo sconosciuto restano non disponibili.",
+    "reason": "Motivo della svalutazione"
   }
 }

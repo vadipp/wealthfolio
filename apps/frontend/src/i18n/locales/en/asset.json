@@ -1076,5 +1076,10 @@
     "paused": "Sync paused after repeated errors",
     "pending": "No provider quote has been synced yet",
     "no_data": "No data available from provider yet"
+  },
+  "zeroValuation": {
+    "title": "Zero valuation",
+    "description": "Value this asset at zero from the selected date. Quantities and transactions stay unchanged. A later manual price or deleting this entry reverses the write-down. Missing earlier history and unknown cost basis stay unavailable.",
+    "reason": "Write-down reason"
   }
 }

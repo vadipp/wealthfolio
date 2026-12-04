@@ -323,6 +323,7 @@ use chrono_tz::Tz;
 #[derive(Debug, Clone, Default)]
 pub struct QuoteSurface {
     by_asset: BTreeMap<AssetId, Vec<QuoteObservation>>,
+    manual_by_asset: BTreeMap<AssetId, Vec<QuoteObservation>>,
 }
 
 impl QuoteSurface {
@@ -335,11 +336,24 @@ impl QuoteSurface {
                 .or_default()
                 .insert(observation.day, observation.clone());
         }
+        let by_asset: BTreeMap<_, Vec<_>> = by_asset
+            .into_iter()
+            .map(|(asset, days)| (asset, days.into_values().collect()))
+            .collect();
+        let manual_by_asset = by_asset
+            .iter()
+            .filter_map(|(asset, series)| {
+                let manual: Vec<_> = series
+                    .iter()
+                    .filter(|q| q.source == "MANUAL")
+                    .cloned()
+                    .collect();
+                (!manual.is_empty()).then(|| (asset.clone(), manual))
+            })
+            .collect();
         Self {
-            by_asset: by_asset
-                .into_iter()
-                .map(|(asset, days)| (asset, days.into_values().collect()))
-                .collect(),
+            by_asset,
+            manual_by_asset,
         }
     }
 
@@ -355,6 +369,14 @@ impl QuoteSurface {
     ) -> Option<&QuoteObservation> {
         let series = self.by_asset.get(asset)?;
         let index = series.partition_point(|quote| quote.day <= day);
+        // A declared write-down lasts until a later manual observation changes
+        // it. Provider sync may add history without revoking the user's choice.
+        if let Some(manual) = self.manual_by_asset.get(asset) {
+            let manual_index = manual.partition_point(|quote| quote.day <= day);
+            if manual_index > 0 && manual[manual_index - 1].close.is_zero() {
+                return Some(&manual[manual_index - 1]);
+            }
+        }
         (index > 0).then(|| &series[index - 1])
     }
 

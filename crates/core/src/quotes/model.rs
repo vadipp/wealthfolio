@@ -47,6 +47,66 @@ pub struct Quote {
     pub notes: Option<String>,
 }
 
+/// Reserved, human-readable manual-quote annotation. Kept in the existing
+/// notes column so backup, device sync and quote deletion retain their semantics.
+pub const ZERO_VALUATION_PREFIX: &str = "[zero-valuation] ";
+
+impl Quote {
+    pub fn zero_valuation_reason(&self) -> Option<&str> {
+        self.notes
+            .as_deref()?
+            .strip_prefix(ZERO_VALUATION_PREFIX)
+            .map(str::trim)
+            .filter(|reason| !reason.is_empty() && reason.chars().count() <= 1024)
+    }
+
+    /// A zero provider price or an unannotated manual zero remains invalid.
+    pub fn is_explicit_zero_valuation(&self) -> bool {
+        self.data_source == super::constants::DATA_SOURCE_MANUAL
+            && self.zero_valuation_reason().is_some()
+            && [
+                self.open,
+                self.high,
+                self.low,
+                self.close,
+                self.adjclose,
+                self.volume,
+            ]
+            .iter()
+            .all(Decimal::is_zero)
+    }
+
+    pub fn is_usable_valuation(&self) -> bool {
+        wealthfolio_portfolio_engine::is_usable_close(self.close)
+            || self.is_explicit_zero_valuation()
+    }
+}
+
+#[cfg(test)]
+mod zero_valuation_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_reasoned_manual_zero_is_explicit() {
+        let mut quote = Quote {
+            data_source: "MANUAL".into(),
+            notes: Some(format!("{ZERO_VALUATION_PREFIX}Synthetic write-down")),
+            ..Default::default()
+        };
+        assert!(quote.is_explicit_zero_valuation());
+        assert!(quote.is_usable_valuation());
+        quote.data_source = "YAHOO".into();
+        assert!(!quote.is_explicit_zero_valuation());
+        assert!(!quote.is_usable_valuation());
+        quote.data_source = "MANUAL".into();
+        quote.notes = Some(format!("{ZERO_VALUATION_PREFIX}   "));
+        assert!(!quote.is_explicit_zero_valuation());
+        quote.notes = Some(format!("{ZERO_VALUATION_PREFIX}Synthetic write-down"));
+        quote.high = Decimal::ONE;
+        assert!(!quote.is_explicit_zero_valuation());
+    }
+}
+
 // =============================================================================
 // Symbol Search Result
 // =============================================================================

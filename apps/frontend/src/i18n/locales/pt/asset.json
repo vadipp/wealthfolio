@@ -1092,5 +1092,10 @@
     "paused": "Sincronização pausada após erros repetidos",
     "pending": "Nenhuma cotação do provedor foi sincronizada ainda",
     "no_data": "Ainda não há dados disponíveis do provedor"
+  },
+  "zeroValuation": {
+    "title": "Avaliação zero",
+    "description": "Avaliar este ativo em zero a partir da data selecionada. Quantidades e operações são mantidas. Um preço manual posterior ou a exclusão desta entrada reverte a redução. O histórico anterior ausente e o custo desconhecido continuam indisponíveis.",
+    "reason": "Motivo da redução"
   }
 }

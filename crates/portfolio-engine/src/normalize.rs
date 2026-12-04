@@ -390,7 +390,9 @@ pub fn normalize_quotes(
             ));
             continue;
         };
-        if !is_usable_close(quote.close) {
+        let explicit_zero =
+            quote.zero_valuation && quote.source == "MANUAL" && quote.close.is_zero();
+        if !is_usable_close(quote.close) && !explicit_zero {
             let (code, problem) = if quote.close <= Decimal::ZERO {
                 (DiagnosticCode::InvalidQuote, "not positive")
             } else {

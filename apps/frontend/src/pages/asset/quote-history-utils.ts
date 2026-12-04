@@ -2,6 +2,7 @@ import type { Quote } from "@/lib/types";
 import { parseLocalDate } from "@/lib/utils";
 
 export interface QuoteEntry {
+  notes?: string | null;
   id: string;
   date: Date;
   open: number;
@@ -16,6 +17,7 @@ export interface QuoteEntry {
 /** Preserve source precision in edit state; formatting belongs at render time. */
 export function toQuoteEntry(quote: Quote): QuoteEntry {
   return {
+    notes: quote.notes,
     id: quote.id,
     date: parseLocalDate(quote.timestamp),
     open: quote.open,

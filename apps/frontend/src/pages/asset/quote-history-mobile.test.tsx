@@ -72,6 +72,20 @@ describe("QuoteHistoryDataGrid mobile editing", () => {
     vi.mocked(useIsMobileViewport).mockReturnValue(true);
   });
 
+  it("shows the write-down reason in the read-only mobile price view", () => {
+    renderGrid({
+      isManualDataSource: false,
+      data: [
+        {
+          ...createQuote("2025-01-05", 0),
+          volume: 0,
+          notes: "[zero-valuation] Synthetic write-down",
+        },
+      ],
+    });
+    expect(screen.getByText("Synthetic write-down")).toBeVisible();
+  });
+
   it("saves a new quote from its own editor", async () => {
     const onSaveQuote = vi.fn().mockResolvedValue(undefined);
     renderGrid({ data: [], onSaveQuote });

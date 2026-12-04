@@ -120,6 +120,7 @@ fn generated_facts() -> RawFacts {
             let drift = Decimal::from((next() % 7) as i64) - Decimal::from(3);
             price = (price + drift / Decimal::from(10)).max(Decimal::ONE);
             quotes.push(RawQuote {
+                zero_valuation: false,
                 asset_id: asset.id.clone(),
                 day,
                 close: price,

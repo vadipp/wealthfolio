@@ -99,6 +99,10 @@ pub struct RawQuote {
     /// Empty means "the asset's quote currency".
     pub currency: String,
     pub source: String,
+    /// Core has verified an explicit, reasoned manual write-down. Missing
+    /// prices and provider zeroes must never set this flag.
+    #[serde(default)]
+    pub zero_valuation: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

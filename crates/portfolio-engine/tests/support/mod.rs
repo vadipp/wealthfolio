@@ -195,6 +195,8 @@ fn posted() -> String {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct QuoteSpec {
+    #[serde(default)]
+    pub zero_valuation: bool,
     pub asset: String,
     pub day: NaiveDate,
     pub close: Dec,
@@ -330,6 +332,7 @@ impl Scenario {
                 .quotes
                 .iter()
                 .map(|q| RawQuote {
+                    zero_valuation: q.zero_valuation,
                     asset_id: q.asset.clone(),
                     day: q.day,
                     close: q.close.0,

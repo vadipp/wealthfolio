@@ -1092,5 +1092,10 @@
     "paused": "Synchronisation suspendue après des erreurs répétées",
     "pending": "Aucune cotation du fournisseur n’a encore été synchronisée",
     "no_data": "Aucune donnée du fournisseur n’est encore disponible"
+  },
+  "zeroValuation": {
+    "title": "Valorisation à zéro",
+    "description": "Valoriser cet actif à zéro à partir de la date choisie. Les quantités et opérations sont conservées. Un prix manuel ultérieur ou la suppression de cette entrée annule la dépréciation. L’historique antérieur manquant et le coût inconnu restent indisponibles.",
+    "reason": "Motif de la dépréciation"
   }
 }

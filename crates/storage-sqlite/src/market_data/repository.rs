@@ -2052,6 +2052,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn manual_write_down_survives_provider_upsert_and_history_reset() {
+        let (repo, _temp) = create_test_repository().await;
+        insert_test_asset(&repo, "WRITE_DOWN");
+        let day = NaiveDate::from_ymd_opt(2025, 1, 5).unwrap();
+        let later = NaiveDate::from_ymd_opt(2025, 1, 8).unwrap();
+        let mut zero = quote_with_source("WRITE_DOWN", day, "MANUAL", Decimal::ZERO);
+        zero.notes = Some("[zero-valuation] Synthetic write-down".into());
+        assert!(zero.is_explicit_zero_valuation());
+        repo.save_quote(&zero).await.unwrap();
+        let manual_before = raw_rows(&repo, "WRITE_DOWN")[0].clone();
+        assert_eq!(
+            repo.upsert_quotes(&[
+                quote_with_source("WRITE_DOWN", day, "YAHOO", Decimal::ONE),
+                quote_with_source("WRITE_DOWN", later, "YAHOO", Decimal::TEN),
+            ])
+            .await
+            .unwrap(),
+            1
+        );
+        let context = repo.provider_history_reset_context("WRITE_DOWN").unwrap();
+        repo.replace_provider_history(
+            context,
+            vec![
+                quote_with_source("WRITE_DOWN", day, "YAHOO", Decimal::TEN),
+                quote_with_source("WRITE_DOWN", later, "YAHOO", Decimal::ONE),
+            ],
+        )
+        .await
+        .unwrap();
+        let rows = raw_rows(&repo, "WRITE_DOWN");
+        assert_eq!(
+            rows.iter().find(|q| q.source == "MANUAL").unwrap(),
+            &manual_before
+        );
+        let manual = repo
+            .range(
+                &AssetId::new("WRITE_DOWN"),
+                Day::new(day),
+                Day::new(later),
+                Some(&QuoteSource::Manual),
+            )
+            .unwrap();
+        assert_eq!(manual.len(), 1);
+        assert!(manual[0].is_explicit_zero_valuation());
+        repo.delete_quote(&zero.id).await.unwrap();
+        assert!(raw_rows(&repo, "WRITE_DOWN")
+            .iter()
+            .all(|q| q.source != "MANUAL"));
+    }
+
+    #[tokio::test]
     async fn large_quote_batches_preserve_manual_prices_for_exact_asset_days() {
         let (repo, _temp) = create_test_repository().await;
         let assets = ["FIRST", "SECOND", "THIRD"];

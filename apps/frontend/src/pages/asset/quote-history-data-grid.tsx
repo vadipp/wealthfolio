@@ -27,6 +27,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QuoteHistoryToolbar } from "./quote-history-toolbar";
 import { toQuoteEntry, type QuoteEntry } from "./quote-history-utils";
+import { ZeroValuationDialog, zeroValuationReason } from "./zero-valuation-dialog";
 
 // Helper to normalize date values (handles both Date objects and strings from DateCell)
 const normalizeDate = (value: Date | string): Date => {
@@ -75,6 +76,7 @@ const toQuote = (entry: QuoteEntry, assetId: string): Quote => {
     volume: entry.volume,
     adjclose: entry.close,
     currency: entry.currency,
+    notes: entry.close > 0 && zeroValuationReason(entry.notes) ? null : entry.notes,
   };
 };
 
@@ -201,6 +203,11 @@ export function QuoteHistoryDataGrid({
         header: t("asset:quoteGrid.volume"),
         size: 120,
         meta: { cell: { variant: "number", min: 0 } },
+      }),
+      columnHelper.accessor("notes", {
+        header: t("asset:zeroValuation.reason"),
+        cell: ({ getValue }) => zeroValuationReason(getValue()) ?? "",
+        size: 180,
       }),
       // Actions column (only visible in manual mode)
       ...(isManualDataSource
@@ -495,6 +502,14 @@ export function QuoteHistoryDataGrid({
     return (
       <div className="flex flex-col space-y-3">
         <QuoteHistoryToolbar
+          zeroValuationAction={
+            <ZeroValuationDialog
+              assetId={assetId}
+              currency={currency}
+              disabled={hasUnsavedChanges || mobileDraft !== null || isPersisting}
+              onSave={onSaveQuote}
+            />
+          }
           selectedRowCount={0}
           hasUnsavedChanges={hasUnsavedChanges}
           dirtyCount={dirtyIds.size}
@@ -628,6 +643,9 @@ export function QuoteHistoryDataGrid({
                       </span>
                     </span>
                   </span>
+                  {zeroValuationReason(entry.notes) && (
+                    <span className="block text-sm">{zeroValuationReason(entry.notes)}</span>
+                  )}
                 </>
               );
 
@@ -736,6 +754,14 @@ export function QuoteHistoryDataGrid({
   return (
     <div className="flex min-h-0 flex-1 flex-col space-y-3">
       <QuoteHistoryToolbar
+        zeroValuationAction={
+          <ZeroValuationDialog
+            assetId={assetId}
+            currency={currency}
+            disabled={hasUnsavedChanges || mobileDraft !== null || isPersisting}
+            onSave={onSaveQuote}
+          />
+        }
         selectedRowCount={selectedRowCount}
         hasUnsavedChanges={hasUnsavedChanges}
         dirtyCount={dirtyIds.size}

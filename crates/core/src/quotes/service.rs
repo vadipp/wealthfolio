@@ -10,6 +10,7 @@
 use async_trait::async_trait;
 use chrono::{Duration, NaiveDate, TimeZone, Utc};
 use log::{debug, info};
+use rust_decimal::Decimal;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -177,6 +178,39 @@ fn local_search_identity(query: &str) -> Option<(String, Option<&'static str>)> 
     }
 
     Some((canonical_symbol.to_string(), suffix_mic))
+}
+
+/// Read only the indexed manual series. Provider observations cannot revoke a
+/// dated write-down; a subsequent valid manual price (or deletion) can.
+pub(super) fn apply_zero_valuation_override(
+    store: &dyn QuoteStore,
+    quote: &mut Quote,
+    as_of: NaiveDate,
+) -> Result<()> {
+    let manual = store.range(
+        &AssetId::new(&quote.asset_id),
+        Day::from_ymd(1900, 1, 1).expect("valid floor"),
+        Day::new(as_of),
+        Some(&QuoteSource::Manual),
+    )?;
+    apply_zero_valuation_from_manual(&manual, quote, as_of);
+    Ok(())
+}
+
+fn apply_zero_valuation_from_manual(manual: &[Quote], quote: &mut Quote, as_of: NaiveDate) {
+    if let Some(latest) = manual
+        .iter()
+        .filter(|q| {
+            q.timestamp.date_naive() <= as_of
+                && q.data_source == DATA_SOURCE_MANUAL
+                && q.is_usable_valuation()
+        })
+        .max_by_key(|q| q.timestamp)
+    {
+        if latest.is_explicit_zero_valuation() {
+            *quote = latest.clone();
+        }
+    }
 }
 
 /// Whether `result` is the instrument `query` names, not just one whose symbol
@@ -1155,6 +1189,11 @@ where
 
     fn get_latest_quote(&self, symbol: &str) -> Result<Quote> {
         let mut quote = self.quote_store.get_latest_quote(symbol)?;
+        apply_zero_valuation_override(
+            self.quote_store.as_ref(),
+            &mut quote,
+            Utc::now().date_naive(),
+        )?;
         if let Ok(asset) = self.asset_repo.get_by_id(symbol) {
             reconcile_quote_currency(&mut quote, &asset);
         }
@@ -1170,6 +1209,11 @@ where
             .collect();
 
         for (asset_id, quote) in quotes.iter_mut() {
+            apply_zero_valuation_override(
+                self.quote_store.as_ref(),
+                quote,
+                Utc::now().date_naive(),
+            )?;
             if let Some(asset) = assets_by_id.get(asset_id) {
                 reconcile_quote_currency(quote, asset);
             }
@@ -1199,6 +1243,7 @@ where
             .collect();
 
         for (asset_id, quote) in quotes.iter_mut() {
+            apply_zero_valuation_override(self.quote_store.as_ref(), quote, as_of)?;
             if let Some(asset) = assets_by_id.get(asset_id) {
                 reconcile_quote_currency(quote, asset);
             }
@@ -1238,7 +1283,30 @@ where
         let mut quotes_by_request = self
             .quote_store
             .get_latest_quotes_for_asset_dates(&requests)?;
-        for ((asset_id, _), quote) in quotes_by_request.iter_mut() {
+        // One indexed manual read per asset, rather than one per requested day.
+        let last_day = requests
+            .iter()
+            .map(|(_, day)| *day)
+            .max()
+            .expect("nonempty requests");
+        let mut manual_by_asset = HashMap::new();
+        let priced_ids: HashSet<String> =
+            quotes_by_request.keys().map(|(id, _)| id.clone()).collect();
+        for asset_id in &priced_ids {
+            manual_by_asset.insert(
+                asset_id.clone(),
+                self.quote_store.range(
+                    &AssetId::new(asset_id),
+                    Day::from_ymd(1900, 1, 1).expect("valid floor"),
+                    Day::new(last_day),
+                    Some(&QuoteSource::Manual),
+                )?,
+            );
+        }
+        for ((asset_id, day), quote) in quotes_by_request.iter_mut() {
+            if let Some(manual) = manual_by_asset.get(asset_id) {
+                apply_zero_valuation_from_manual(manual, quote, *day);
+            }
             if let Some(asset) = assets_by_id.get(asset_id) {
                 reconcile_quote_currency(quote, asset);
             }
@@ -1271,6 +1339,11 @@ where
         let now = Utc::now();
 
         for (asset_id, quote) in quotes.iter_mut() {
+            apply_zero_valuation_override(
+                self.quote_store.as_ref(),
+                quote,
+                Utc::now().date_naive(),
+            )?;
             if let Some(asset) = assets_by_id.get(asset_id) {
                 reconcile_quote_currency(quote, asset);
             }
@@ -1292,8 +1365,9 @@ where
                     let is_inactive = asset.map(|a| !a.is_active).unwrap_or(false);
 
                     LatestQuoteSnapshot {
+                        is_stale: !quote.is_explicit_zero_valuation()
+                            && (is_inactive || quote_day < effective_today),
                         quote: Some(quote),
-                        is_stale: is_inactive || quote_day < effective_today,
                         effective_market_date: effective_today.to_string(),
                         quote_date: Some(quote_day.to_string()),
                         no_quote_reason: None,
@@ -1333,6 +1407,15 @@ where
             .collect();
 
         for (asset_id, pair) in pairs.iter_mut() {
+            apply_zero_valuation_override(
+                self.quote_store.as_ref(),
+                &mut pair.latest,
+                Utc::now().date_naive(),
+            )?;
+            if let Some(previous) = pair.previous.as_mut() {
+                let day = previous.timestamp.date_naive();
+                apply_zero_valuation_override(self.quote_store.as_ref(), previous, day)?;
+            }
             if let Some(asset) = assets_by_id.get(asset_id) {
                 reconcile_quote_currency(&mut pair.latest, asset);
                 if let Some(previous) = pair.previous.as_mut() {
@@ -1474,8 +1557,7 @@ where
             )?);
             if let Some(seed_date) = seed_date {
                 quotes.extend(
-                    self.quote_store
-                        .get_latest_quotes_as_of(batch, seed_date)?
+                    self.get_latest_quotes_as_of(batch, seed_date)?
                         .into_values(),
                 );
             }
@@ -1571,6 +1653,25 @@ where
 
     async fn update_quote(&self, quote: Quote) -> Result<Quote> {
         let mut quote = quote;
+
+        // This is the interactive/manual write door. Ordinary CSV imports and
+        // provider prices keep their existing strictly-positive validation.
+        if quote.close <= Decimal::ZERO && !quote.is_explicit_zero_valuation() {
+            return Err(crate::errors::ValidationError::InvalidInput(
+                "A zero valuation requires a manual quote, zero OHLCV and a write-down reason"
+                    .into(),
+            )
+            .into());
+        }
+
+        if quote.is_explicit_zero_valuation()
+            && quote.timestamp.date_naive() > Utc::now().date_naive()
+        {
+            return Err(crate::errors::ValidationError::InvalidInput(
+                "A write-down cannot be future-dated".into(),
+            )
+            .into());
+        }
 
         // When source is MANUAL, regenerate the ID so provider sync can't overwrite it.
         // If the old ID was provider-based (e.g. *_YAHOO), delete it first.
@@ -2917,6 +3018,26 @@ pub(crate) fn append_historical_seed_quotes<Q: QuoteStore>(
     assets_by_id: &HashMap<String, Asset>,
     all_quotes: &mut Vec<Quote>,
 ) -> Result<()> {
+    // The latest provider seed can postdate a still-active write-down.
+    // Carry the actual manual observation as well, retaining its original date.
+    if let Some(seed_day) = start.pred_opt() {
+        for symbol in symbols {
+            let manual = quote_store.range(
+                &AssetId::new(symbol),
+                Day::from_ymd(1900, 1, 1).expect("valid floor"),
+                Day::new(seed_day),
+                Some(&QuoteSource::Manual),
+            )?;
+            if let Some(zero) = manual
+                .iter()
+                .filter(|q| q.data_source == DATA_SOURCE_MANUAL && q.is_usable_valuation())
+                .max_by_key(|q| q.timestamp)
+                .filter(|q| q.is_explicit_zero_valuation())
+            {
+                all_quotes.push(zero.clone());
+            }
+        }
+    }
     let mut symbols_with_seed_quotes: HashSet<String> = all_quotes
         .iter()
         .filter(|quote| quote.timestamp.date_naive() < start)
@@ -3001,7 +3122,13 @@ pub(crate) fn fill_missing_quotes(
             for (symbol, quote) in daily_quotes {
                 if required_symbols.contains(symbol) {
                     // Always update - we want the most recent quote before start_date
-                    last_known_quotes.insert(symbol.clone(), quote.clone());
+                    if !last_known_quotes.get(symbol).is_some_and(|last| {
+                        last.is_explicit_zero_valuation()
+                            && (quote.data_source != DATA_SOURCE_MANUAL
+                                || !quote.is_usable_valuation())
+                    }) {
+                        last_known_quotes.insert(symbol.clone(), quote.clone());
+                    }
                 }
             }
         }
@@ -3012,7 +3139,13 @@ pub(crate) fn fill_missing_quotes(
         // Update last_known_quotes with any actual quotes for this day
         if let Some(daily_quotes) = quotes_by_date.get(&current_date) {
             for (symbol, quote) in daily_quotes {
-                if required_symbols.contains(symbol) {
+                if required_symbols.contains(symbol)
+                    && !last_known_quotes.get(symbol).is_some_and(|last| {
+                        last.is_explicit_zero_valuation()
+                            && (quote.data_source != DATA_SOURCE_MANUAL
+                                || !quote.is_usable_valuation())
+                    })
+                {
                     last_known_quotes.insert(symbol.clone(), quote.clone());
                 }
             }
@@ -3534,6 +3667,7 @@ mod tests {
 
     #[derive(Default)]
     struct SnapshotQuoteStore {
+        requested_manual_quotes: Arc<Mutex<Vec<String>>>,
         quotes: HashMap<String, Quote>,
         requested_latest_quotes: Arc<Mutex<Vec<Vec<String>>>>,
     }
@@ -3570,12 +3704,17 @@ mod tests {
 
         fn range(
             &self,
-            _asset_id: &AssetId,
+            asset_id: &AssetId,
             _start: Day,
             _end: Day,
-            _source: Option<&QuoteSource>,
+            source: Option<&QuoteSource>,
         ) -> Result<Vec<Quote>> {
-            unimplemented!("unused in this test")
+            assert_eq!(source, Some(&QuoteSource::Manual));
+            self.requested_manual_quotes
+                .lock()
+                .unwrap()
+                .push(asset_id.as_str().to_string());
+            Ok(Vec::new())
         }
 
         fn latest_batch(
@@ -4786,10 +4925,12 @@ mod tests {
             notes: None,
         };
         let requested_latest_quotes = Arc::new(Mutex::new(Vec::new()));
+        let requested_manual_quotes = Arc::new(Mutex::new(Vec::new()));
         let service = QuoteService::new(
             Arc::new(SnapshotQuoteStore {
                 quotes: HashMap::from([(asset_id.clone(), quote)]),
                 requested_latest_quotes: requested_latest_quotes.clone(),
+                requested_manual_quotes: requested_manual_quotes.clone(),
             }),
             Arc::new(MockSyncStateStore {
                 provider_sync_stats: vec![],
@@ -4809,6 +4950,10 @@ mod tests {
         assert_eq!(
             *requested_latest_quotes.lock().unwrap(),
             vec![vec![asset_id.clone()]]
+        );
+        assert_eq!(
+            *requested_manual_quotes.lock().unwrap(),
+            vec![asset_id.clone()]
         );
         assert_eq!(snapshots.len(), 1);
         let snapshot = snapshots.get(&asset_id).expect("snapshot should exist");

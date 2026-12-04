@@ -10,7 +10,6 @@ use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use wealthfolio_portfolio_engine::is_usable_close;
 
 use crate::portfolio::coordinator::{blocking, ProjectionFreshnessTrait};
 use crate::portfolio::projection::{ActivityIssue, ActivityIssueKind};
@@ -1978,13 +1977,13 @@ fn usable_quote_bounds(
         .get_sparse_asset_market_facts(&first_days)?
         .quotes_by_request;
     for ((asset_id, _), quote) in first_quotes {
-        if is_usable_close(quote.close) {
+        if quote.is_usable_valuation() {
             continue;
         }
         let first_usable = quote_service
             .get_historical_quotes(&asset_id)?
             .iter()
-            .filter(|quote| is_usable_close(quote.close))
+            .filter(|quote| quote.is_usable_valuation())
             .map(|quote| quote.timestamp.date_naive())
             .min();
         match (first_usable, bounds.get_mut(&asset_id)) {
