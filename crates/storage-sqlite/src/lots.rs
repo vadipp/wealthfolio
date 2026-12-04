@@ -362,40 +362,21 @@ impl LotRepositoryTrait for LotsRepository {
         use crate::schema::lots::dsl;
 
         let mut conn = get_connection(&self.pool)?;
-        let transaction_rows: Vec<LotRecordDB> = dsl::lots
+        let transaction_rows: Vec<(LotRecordDB, String)> = dsl::lots
             .inner_join(accounts_dsl::accounts.on(accounts_dsl::id.eq(dsl::account_id)))
             .filter(dsl::asset_id.eq(asset_id))
             .filter(accounts_dsl::is_active.eq(true))
-            .select(LotRecordDB::as_select())
+            .select((LotRecordDB::as_select(), accounts_dsl::name))
             .order((dsl::open_date.asc(), dsl::account_id.asc(), dsl::id.asc()))
             .load(&mut conn)
             .map_err(StorageError::from)?;
 
-        let account_names: HashMap<String, String> = if transaction_rows.is_empty() {
-            HashMap::new()
-        } else {
-            let account_ids: Vec<String> = transaction_rows
-                .iter()
-                .map(|row| row.account_id.clone())
-                .collect();
-            accounts_dsl::accounts
-                .filter(accounts_dsl::id.eq_any(account_ids))
-                .select((accounts_dsl::id, accounts_dsl::name))
-                .load::<(String, String)>(&mut conn)
-                .map_err(StorageError::from)?
-                .into_iter()
-                .collect()
-        };
         let contract_multiplier = load_asset_contract_multiplier(&mut conn, asset_id)?;
         let disposal_totals = load_lot_disposal_totals_by_lot(&mut conn, asset_id)?;
 
         let mut rows: Vec<AssetLotView> = transaction_rows
             .into_iter()
-            .map(|row| {
-                let account_name = account_names
-                    .get(&row.account_id)
-                    .cloned()
-                    .unwrap_or_else(|| row.account_id.clone());
+            .map(|(row, account_name)| {
                 let totals = disposal_totals.get(&row.id);
                 transaction_lot_view_row(row, account_name, contract_multiplier, totals)
             })
@@ -1258,6 +1239,26 @@ mod tests {
             cost_basis_method: "FIFO".to_string(),
             created_at: "2026-02-01T00:00:00.000Z".to_string(),
         }
+    }
+
+    #[tokio::test]
+    async fn asset_lot_view_does_not_bind_an_account_id_for_every_lot() {
+        let (repo, pool, _dir) = setup().await;
+        insert_account(&pool, "acc1");
+        insert_asset(&pool, "MANY");
+        // One account can have more acquisition lots than SQLite permits
+        // parameters in a single statement. The account lookup must scale
+        // with accounts rather than daily credits or transferred sub-lots.
+        let lots: Vec<_> = (0..40_000)
+            .map(|index| make_lot_record(&format!("lot-{index:05}"), "acc1", "MANY", "1"))
+            .collect();
+        repo.replace_lots_for_account("acc1", &lots).await.unwrap();
+
+        let rows = repo.get_asset_lot_view("MANY", false).await.unwrap();
+        assert_eq!(rows.len(), lots.len());
+        assert!(rows
+            .iter()
+            .all(|row| row.account_id == "acc1" && row.account_name == "Test"));
     }
 
     #[tokio::test]
