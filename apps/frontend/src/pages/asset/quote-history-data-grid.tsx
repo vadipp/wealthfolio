@@ -204,9 +204,10 @@ export function QuoteHistoryDataGrid({
         size: 120,
         meta: { cell: { variant: "number", min: 0 } },
       }),
-      columnHelper.accessor("notes", {
-        header: t("asset:zeroValuation.reason"),
-        cell: ({ getValue }) => zeroValuationReason(getValue()) ?? "",
+      columnHelper.display({
+        id: "write-down-reason",
+        header: () => t("asset:zeroValuation.reason"),
+        cell: ({ row }) => zeroValuationReason(row.original.notes) ?? "",
         size: 180,
       }),
       // Actions column (only visible in manual mode)
