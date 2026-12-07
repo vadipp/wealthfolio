@@ -394,7 +394,7 @@ export interface ActivityUpdate {
   activityType: string;
   subtype?: string | null;
   activityDate: string | Date;
-  /** Optional grouping key (links paired transfer legs). */
+  /** Existing group, or the group for an atomic conversion-pair update. */
   sourceGroupId?: string;
   /** Omit to preserve the current asset; pass an empty object to clear it. */
   asset?: AssetResolutionInput;

@@ -8,6 +8,53 @@ mod tests {
     use rust_decimal_macros::dec;
     use serde_json::json;
 
+    #[test]
+    fn activity_group_updates_preserve_existing_groups_and_limit_new_groups_to_conversions() {
+        let patch = |kind: &str, subtype: &str, group: Option<&str>| -> ActivityUpdate {
+            serde_json::from_value(json!({
+                "id": "synthetic-row", "accountId": "synthetic-account",
+                "activityType": kind, "subtype": subtype, "activityDate": "2020-01-01",
+                "currency": "USD", "sourceGroupId": group
+            }))
+            .unwrap()
+        };
+        assert!(patch("BUY", "", None)
+            .validate_source_group_update(None)
+            .is_ok());
+        assert!(patch("BUY", "", Some("existing"))
+            .validate_source_group_update(Some("existing"))
+            .is_ok());
+        assert!(patch("TRANSFER_IN", "", Some("existing"))
+            .validate_source_group_update(Some("existing"))
+            .is_ok());
+        assert!(patch("BUY", "", Some("new"))
+            .validate_source_group_update(None)
+            .is_err());
+        assert!(patch("TRANSFER_IN", "", Some("new"))
+            .validate_source_group_update(None)
+            .is_err());
+        for subtype in ["CONVERSION_OUT", "CONVERSION_IN"] {
+            assert!(patch("ADJUSTMENT", subtype, Some("new"))
+                .validate_source_group_update(None)
+                .is_ok());
+            assert!(patch("ADJUSTMENT", subtype, Some("new"))
+                .validate_source_group_update(Some("existing"))
+                .is_err());
+        }
+        let legacy = format!(" {} ", "x".repeat(300));
+        assert!(patch("BUY", "", Some(&legacy))
+            .validate_source_group_update(Some(&legacy))
+            .is_ok());
+        assert!(patch("ADJUSTMENT", "CONVERSION_IN", Some(&legacy))
+            .validate_source_group_update(None)
+            .is_err());
+        for group in ["", " padded "] {
+            assert!(patch("ADJUSTMENT", "CONVERSION_IN", Some(group))
+                .validate_source_group_update(None)
+                .is_err());
+        }
+    }
+
     // ============================================================================
     // ActivityStatus Tests
     // ============================================================================
@@ -649,6 +696,7 @@ mod tests {
     fn create_test_activity_update() -> ActivityUpdate {
         ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "activity-1".to_string(),
             account_id: "account-1".to_string(),

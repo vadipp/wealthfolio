@@ -2291,6 +2291,7 @@ impl ActivityService {
     fn transfer_retype_update(activity: &Activity, activity_type: &str) -> ActivityUpdate {
         ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: activity.id.clone(),
             account_id: activity.account_id.clone(),
@@ -3001,6 +3002,7 @@ impl ActivityService {
         };
         Ok(Some(ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: update.split_review.clone(),
             id: counterpart.id.clone(),
             account_id: update.account_id.clone(),
@@ -3253,6 +3255,9 @@ impl ActivityService {
     ) -> Activity {
         let mut row = existing.clone();
         row.account_id = update.account_id.clone();
+        if let Some(group) = &update.source_group_id {
+            row.source_group_id = Some(group.clone());
+        }
         if let Some(asset) = &update.asset {
             row.asset_id = asset.id.clone();
         }
@@ -3485,6 +3490,7 @@ impl ActivityService {
         let mut updates = vec![
             ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: request.split_review.clone(),
                 id: pair.transfer_out.id.clone(),
                 account_id: request.from_account_id.clone(),
@@ -3510,6 +3516,7 @@ impl ActivityService {
             },
             ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: request.split_review.clone(),
                 id: pair.transfer_in.id.clone(),
                 account_id: request.to_account_id.clone(),
@@ -3664,6 +3671,7 @@ impl ActivityService {
 
         let mut counterpart_update = ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: update.split_review.clone(),
             id: counterpart.id.clone(),
             account_id: counterpart.account_id.clone(),
@@ -5442,6 +5450,7 @@ impl ActivityService {
         mut activity: ActivityUpdate,
         existing: Activity,
     ) -> Result<PreviewedActivityUpdate> {
+        activity.validate_source_group_update(existing.source_group_id.as_deref())?;
         let account_currency = self.validate_update_request(&mut activity)?;
         let asset = match activity
             .get_symbol_id()
@@ -5483,6 +5492,7 @@ impl ActivityService {
         mut activity: ActivityUpdate,
         existing: &Activity,
     ) -> Result<ActivityUpdate> {
+        activity.validate_source_group_update(existing.source_group_id.as_deref())?;
         let account_currency = self.validate_update_request(&mut activity)?;
         let currency = resolve_currency(&[&activity.currency, &account_currency]);
 

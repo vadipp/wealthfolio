@@ -290,6 +290,7 @@ fn project_activity_update(
     existing: &ActivityDB,
     update: &ActivityUpdate,
 ) -> Result<ActivityDB> {
+    update.validate_source_group_update(existing.source_group_id.as_deref())?;
     let existing_type = effective_activity_type(existing);
     let was_transfer = matches!(
         existing_type,
@@ -4395,6 +4396,7 @@ mod tests {
 
         repo.update_activity(ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "broker-local-activity".to_string(),
             account_id: "broker-local-account".to_string(),
@@ -5000,6 +5002,7 @@ mod tests {
 
         repo.update_activity(ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "broker-activity-with-override".to_string(),
             account_id: "broker-local-account".to_string(),
@@ -5038,6 +5041,7 @@ mod tests {
 
         repo.update_activity(ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "broker-activity-with-override".to_string(),
             account_id: "broker-local-account".to_string(),
@@ -5093,6 +5097,7 @@ mod tests {
 
         repo.update_activity(ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "broker-owned-local-edit".to_string(),
             account_id: "broker-local-account".to_string(),
@@ -5481,6 +5486,105 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn conversion_group_updates_keep_original_rows_units_and_source_identity() {
+        let (pool, writer, _dir) = setup_db();
+        let repo = ActivityRepository::new(pool.clone(), writer);
+        let mut conn = get_connection(&pool).unwrap();
+        insert_account(&mut conn, "conversion-account");
+        for (id, asset, subtype) in [
+            ("native-out", "synthetic-before", "UNCLASSIFIED_OUT"),
+            ("native-in", "synthetic-after", "UNCLASSIFIED_IN"),
+        ] {
+            diesel::insert_into(assets::table)
+                .values((
+                    assets::id.eq(asset),
+                    assets::kind.eq("INVESTMENT"),
+                    assets::is_active.eq(1),
+                    assets::quote_mode.eq("MANUAL"),
+                    assets::quote_ccy.eq("USD"),
+                    assets::created_at.eq("2020-01-01T00:00:00Z"),
+                    assets::updated_at.eq("2020-01-01T00:00:00Z"),
+                ))
+                .execute(&mut conn)
+                .unwrap();
+            insert_activity_with_subtype(
+                &mut conn,
+                id,
+                "conversion-account",
+                "UNKNOWN",
+                Some(asset),
+                Some(subtype),
+            );
+            diesel::update(activities::table.find(id))
+                .set((
+                    activities::quantity.eq(Some("25")),
+                    activities::unit_price.eq(None::<String>),
+                    activities::amount.eq(None::<String>),
+                    activities::source_system.eq(Some("CSV")),
+                    activities::source_record_id.eq(Some(format!("synthetic-source-{id}"))),
+                    activities::notes.eq(Some("Synthetic native note")),
+                    activities::metadata.eq(Some("{\"syntheticNative\":true}")),
+                    activities::needs_review.eq(1),
+                ))
+                .execute(&mut conn)
+                .unwrap();
+        }
+        drop(conn);
+        let patch = |id: &str, subtype: &str| -> ActivityUpdate {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "accountId": "conversion-account", "activityType": "ADJUSTMENT",
+                "subtype": subtype, "activityDate": "2024-01-15T00:00:00Z", "currency": "USD",
+                "sourceGroupId": "synthetic-completed-conversion", "needsReview": false,
+                "notes": "Synthetic native note"
+            }))
+            .unwrap()
+        };
+        let result = repo
+            .bulk_mutate_activities(
+                vec![],
+                vec![
+                    patch("native-out", "CONVERSION_OUT"),
+                    patch("native-in", "CONVERSION_IN"),
+                ],
+                vec![],
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.updated.len(), 2);
+        for id in ["native-out", "native-in"] {
+            let saved = repo.get_activity(id).unwrap();
+            assert_eq!(saved.id, id);
+            assert_eq!(
+                saved.source_record_id,
+                Some(format!("synthetic-source-{id}"))
+            );
+            assert_eq!(saved.source_system.as_deref(), Some("CSV"));
+            assert_eq!(
+                saved.source_group_id.as_deref(),
+                Some("synthetic-completed-conversion")
+            );
+            assert_eq!(saved.quantity, Some(Decimal::from(25)));
+            assert_eq!(saved.amount, None);
+            assert_eq!(saved.notes.as_deref(), Some("Synthetic native note"));
+            assert_eq!(
+                saved.metadata,
+                Some(serde_json::json!({"syntheticNative":true}))
+            );
+            assert!(!saved.needs_review);
+        }
+        let mut regroup = patch("native-out", "CONVERSION_OUT");
+        regroup.source_group_id = Some("replacement".into());
+        assert!(repo.update_activity(regroup).await.is_err());
+        assert_eq!(
+            repo.get_activity("native-out")
+                .unwrap()
+                .source_group_id
+                .as_deref(),
+            Some("synthetic-completed-conversion")
+        );
+    }
+
+    #[tokio::test]
     async fn update_activity_patches_subtype_and_review_independently() {
         let (pool, writer, _dir) = setup_db();
         let repo = ActivityRepository::new(pool.clone(), writer);
@@ -5505,6 +5609,7 @@ mod tests {
 
         let mut patch = ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "activity-subtype".to_string(),
             account_id: "acc-subtype".to_string(),
@@ -5582,6 +5687,7 @@ mod tests {
 
         let omitted_update = || ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "security-adjustment".to_string(),
             account_id: "acc-adjustment".to_string(),
@@ -5622,6 +5728,7 @@ mod tests {
         let updated = repo
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "security-adjustment".to_string(),
                 account_id: "acc-adjustment".to_string(),
@@ -5914,6 +6021,7 @@ mod tests {
 
         let mut amount_update = ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "activity-with-splits".to_string(),
             account_id: "acc-splits".to_string(),
@@ -6283,6 +6391,7 @@ mod tests {
         }
         let notes_edit = |id: &str| ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: id.to_string(),
             account_id: "acc-override".to_string(),
@@ -7122,6 +7231,7 @@ mod tests {
         let updated = repo
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "orphan-in".to_string(),
                 account_id: "acc-a".to_string(),
@@ -7182,6 +7292,7 @@ mod tests {
         let updated = repo
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "orphan-in".to_string(),
                 account_id: "acc-a".to_string(),
@@ -7221,6 +7332,7 @@ mod tests {
         let internal = Some(r#"{"flow":{"is_external":false}}"#.to_string());
         let retype = |id: &str, account_id: &str, activity_type: &str| ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: id.to_string(),
             account_id: account_id.to_string(),
@@ -7306,6 +7418,7 @@ mod tests {
 
         repo.update_activity(ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "card-credit".to_string(),
             account_id: "card".to_string(),

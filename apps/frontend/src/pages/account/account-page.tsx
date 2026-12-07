@@ -617,9 +617,14 @@ const AccountPage = () => {
   }, [appTimezone, cashAuditActivities, selectedCashAuditTarget]);
 
   const frontendGainLossAmount = performancePeriodPnl(accountPerformance);
-  // An account valued without every exchange rate has no all-time gain.
-  const isAllTimeIncomplete =
+  const isAllTimeValueIncomplete =
     metricsValuation != null && !isValuationComplete(metricsValuation.valueStatus);
+  // All-time gain requires complete value and acquisition history.
+  const isAllTimeIncomplete =
+    metricsValuation != null &&
+    (isAllTimeValueIncomplete ||
+      (metricsValuation.basisStatus !== "complete" &&
+        metricsValuation.basisStatus !== "notApplicable"));
   const allTimeReturnAmount =
     metricsValuation && !isAllTimeIncomplete
       ? metricsValuation.totalValue - metricsValuation.netContribution
@@ -680,7 +685,7 @@ const AccountPage = () => {
   // cannot support it, opening the same popover as on the Dashboard. An
   // incomplete all-time valuation has no return, as it has no gain.
   const accountReturnResult =
-    selectedIntervalCode === "ALL" && !isHoldingsMode && isAllTimeIncomplete
+    selectedIntervalCode === "ALL" && !isHoldingsMode && isAllTimeValueIncomplete
       ? null
       : accountPerformance;
 

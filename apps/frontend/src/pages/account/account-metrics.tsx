@@ -172,7 +172,10 @@ const AccountMetrics: React.FC<AccountMetricsProps> = ({
   const performancePnl = performancePeriodPnl(performance);
   const performanceReturn = presentedReturn(performance, returnView)?.value ?? null;
   const allTimeReturnAmount = valuation.totalValue - valuation.netContribution;
-  const allTimeReturnValue = isValuationComplete(valuation.valueStatus) ? (
+  const hasCompleteBasis =
+    valuation.basisStatus === "complete" || valuation.basisStatus === "notApplicable";
+  const canShowAllTimeReturn = isValuationComplete(valuation.valueStatus) && hasCompleteBasis;
+  const allTimeReturnValue = canShowAllTimeReturn ? (
     <GainAmount value={allTimeReturnAmount} currency={displayCurrency} className="text-sm" />
   ) : (
     <span className="text-muted-foreground text-xs">{t("account:not_available")}</span>
@@ -239,13 +242,19 @@ const AccountMetrics: React.FC<AccountMetricsProps> = ({
         },
         {
           label: t("account:net_contribution"),
-          value: (
+          value: hasCompleteBasis ? (
             <PrivacyAmount value={valuation?.netContribution || 0} currency={displayCurrency} />
+          ) : (
+            <span className="text-muted-foreground text-xs">{t("account:not_available")}</span>
           ),
         },
         {
           label: t("account:cost_basis"),
-          value: <PrivacyAmount value={valuation?.costBasis || 0} currency={displayCurrency} />,
+          value: hasCompleteBasis ? (
+            <PrivacyAmount value={valuation?.costBasis || 0} currency={displayCurrency} />
+          ) : (
+            <span className="text-muted-foreground text-xs">{t("account:not_available")}</span>
+          ),
         },
         {
           label: t("account:all_time_return"),

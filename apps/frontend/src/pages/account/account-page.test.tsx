@@ -451,6 +451,47 @@ describe("AccountPage", () => {
     },
   );
 
+  it.each(["partialUnknown", "unknown", "complete", "notApplicable"] as const)(
+    "requires complete basis for the ALL header (%s)",
+    (basisStatus) => {
+      mockUseValuationHistory.mockReturnValue({
+        valuationHistory: [
+          createHistoricalValuation({ totalValue: 125, netContribution: -80, basisStatus }),
+        ],
+        isLoading: false,
+        error: null,
+      } as unknown as ReturnType<typeof useValuationHistory>);
+      mockUseCurrentValuation.mockReturnValue({
+        currentValuation: {
+          summary: createCurrentSummary({}),
+          accounts: [createCurrentAccountValuation({ accountValueStatus: "complete" })],
+        },
+        isLoading: false,
+        isFetching: false,
+        error: null,
+      } as unknown as ReturnType<typeof useCurrentValuation>);
+      mockUseCalculatePerformanceHistory.mockReturnValue({
+        data: [
+          {
+            ...createPerformanceResult(),
+            returns: { twr: { period: 0.25 }, moneyWeighted: { period: 0.25 }, returnOnCost: {} },
+          },
+        ],
+        isLoading: false,
+        hasErrors: false,
+        errorMessages: [],
+      } as unknown as ReturnType<typeof useCalculatePerformanceHistory>);
+      render(<AccountPage />);
+      fireEvent.click(screen.getByRole("button", { name: "All time" }));
+      const complete = basisStatus === "complete" || basisStatus === "notApplicable";
+      expect(Boolean(screen.queryByText("gain-amount:205"))).toBe(complete);
+      // The engine's independently supported percentage keeps its own quality
+      // checks; missing acquisition costs invalidate the frontend dollar gain.
+      expect(screen.getByText("return-percent:0.25")).toBeInTheDocument();
+      expect(screen.getByText("value:USD:125")).toBeInTheDocument();
+    },
+  );
+
   it("does not use stale historical timestamp when live current valuation has no source data", () => {
     mockUseValuationHistory.mockReturnValue({
       valuationHistory: [

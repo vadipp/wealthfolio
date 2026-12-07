@@ -734,7 +734,7 @@ impl From<ActivityUpdate> for ActivityDB {
             // Source identity - these will be preserved from existing record in repository
             source_system: None,
             source_record_id: None,
-            source_group_id: None,
+            source_group_id: domain.source_group_id,
             idempotency_key: None,
             import_run_id: None,
 

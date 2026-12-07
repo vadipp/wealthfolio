@@ -809,6 +809,10 @@ pub struct ActivityUpdate {
     /// Transient; never persisted. Sync/import callers omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unlink_transfer_pair_id: Option<String>,
+    /// Existing grouping is preserved. An ungrouped row may join a complete
+    /// conversion pair through the shared atomic financial writer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_group_id: Option<String>,
     /// User review only; omitted by non-interactive sync/import callers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub split_review: Option<Vec<ActivitySplitEffect>>,
@@ -869,6 +873,45 @@ pub struct ActivityUpdate {
 }
 
 impl ActivityUpdate {
+    /// A patch cannot move a stored row into a different existing group.
+    /// New grouping is reserved for conversion rows, whose complete pair is
+    /// checked by the shared writer before anything is committed.
+    pub fn validate_source_group_update(&self, existing_group: Option<&str>) -> Result<()> {
+        let Some(group) = self.source_group_id.as_deref() else {
+            return Ok(());
+        };
+        if let Some(existing) = existing_group.filter(|value| !value.trim().is_empty()) {
+            if group != existing {
+                return Err(ActivityError::InvalidData(
+                    "An existing activity group cannot be replaced".into(),
+                )
+                .into());
+            }
+            return Ok(());
+        }
+        if group.is_empty() || group.len() > 256 || group.trim() != group {
+            return Err(ActivityError::InvalidData(
+                "A grouping key must be nonempty and canonical".into(),
+            )
+            .into());
+        }
+        if !self
+            .activity_type
+            .trim()
+            .eq_ignore_ascii_case(ACTIVITY_TYPE_ADJUSTMENT)
+            || !matches!(
+                NewActivity::canonicalize_subtype(self.subtype.as_deref()).as_deref(),
+                Some(ACTIVITY_SUBTYPE_CONVERSION_OUT | ACTIVITY_SUBTYPE_CONVERSION_IN)
+            )
+        {
+            return Err(ActivityError::InvalidData(
+                "Only a conversion pair can assign a new activity group".into(),
+            )
+            .into());
+        }
+        Ok(())
+    }
+
     /// Validates the activity update data
     pub fn validate(&self) -> Result<()> {
         if self.id.trim().is_empty() {

@@ -173,6 +173,44 @@ describe("AccountMetrics", () => {
     },
   );
 
+  it.each(["partialUnknown", "unknown"] as const)(
+    "withholds contribution, cost basis and all-time return with %s basis even when market value is complete",
+    (basisStatus) => {
+      render(
+        <AccountMetrics
+          valuation={createValuation({
+            totalValue: 125,
+            netContribution: -80,
+            costBasis: 90,
+            valueStatus: "complete",
+            basisStatus,
+          })}
+        />,
+      );
+      expect(screen.getByText("All-time Return")).toBeInTheDocument();
+      expect(screen.queryByText("gain-amount:205")).not.toBeInTheDocument();
+      expect(screen.queryByText("value:USD:-80")).not.toBeInTheDocument();
+      expect(screen.queryByText("value:USD:90")).not.toBeInTheDocument();
+      expect(screen.getAllByText("N/A").length).toBeGreaterThanOrEqual(1);
+    },
+  );
+
+  it("keeps a negative net contribution visible when basis is complete", () => {
+    render(
+      <AccountMetrics
+        valuation={createValuation({
+          totalValue: 125,
+          netContribution: -80,
+          costBasis: 90,
+          basisStatus: "complete",
+        })}
+      />,
+    );
+    expect(screen.getByText("value:USD:-80")).toBeInTheDocument();
+    expect(screen.getByText("value:USD:90")).toBeInTheDocument();
+    expect(screen.getByText("gain-amount:205")).toBeInTheDocument();
+  });
+
   it("does not show unrealized P&L when cost basis is incomplete", () => {
     render(
       <AccountMetrics

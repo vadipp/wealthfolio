@@ -1658,6 +1658,9 @@ pub(crate) mod tests {
                 .ok_or_else(|| Error::Unexpected("Activity not found".to_string()))?;
             let asset_id_patch = activity_update.asset.as_ref().map(|asset| asset.id.clone());
 
+            if let Some(group) = activity_update.source_group_id {
+                existing.source_group_id = Some(group);
+            }
             existing.account_id = activity_update.account_id;
             if let Some(asset_id) = asset_id_patch {
                 existing.asset_id = asset_id;
@@ -2227,6 +2230,7 @@ pub(crate) mod tests {
     ) -> ActivityUpdate {
         ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: id.to_string(),
             account_id: account_id.to_string(),
@@ -2518,6 +2522,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-1".to_string(),
                 account_id: "acc-cad".to_string(),
@@ -2578,6 +2583,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-recalc".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -2651,6 +2657,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-1".to_string(),
                 account_id: "acc-cad".to_string(),
@@ -2714,6 +2721,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-mini".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -2902,6 +2910,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-swap".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -2963,6 +2972,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-tag".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -3027,6 +3037,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-meta".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -3216,6 +3227,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "activity-1".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -3385,6 +3397,7 @@ pub(crate) mod tests {
 
         let update = ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "deposit-draft".to_string(),
             account_id: "acc-usd".to_string(),
@@ -3434,6 +3447,7 @@ pub(crate) mod tests {
         let approved = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "deposit-draft".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -3488,6 +3502,7 @@ pub(crate) mod tests {
         let approved = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-custom".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -3541,6 +3556,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-edited".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -4585,6 +4601,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-custom-econ".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -4639,6 +4656,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-calc-econ".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -4695,6 +4713,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-fee-waived".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -4751,6 +4770,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-reviewed".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -4896,6 +4916,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-edit".to_string(),
                 account_id: "acc-final".to_string(),
@@ -5079,6 +5100,7 @@ pub(crate) mod tests {
     fn free_buy_edit(stored: Activity) -> (ActivityService, ActivityUpdate) {
         let update = ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: stored.id.clone(),
             account_id: "acc-final".to_string(),
@@ -5188,6 +5210,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-legacy".to_string(),
                 account_id: "acc-final".to_string(),
@@ -5407,6 +5430,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: created.id.clone(),
                 account_id: "acc-final".to_string(),
@@ -5466,6 +5490,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-to-jpy".to_string(),
                 account_id: "acc-final".to_string(),
@@ -5517,6 +5542,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: created.id.clone(),
                 account_id: "acc-final".to_string(),
@@ -5566,6 +5592,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-to-crypto".to_string(),
                 account_id: "acc-final".to_string(),
@@ -5622,6 +5649,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "buy-to-option".to_string(),
                 account_id: "acc-usd".to_string(),
@@ -5686,6 +5714,7 @@ pub(crate) mod tests {
                 creates: vec![],
                 updates: vec![ActivityUpdate {
                     unlink_transfer_pair_id: None,
+                    source_group_id: None,
                     split_review: None,
                     id: "grid-row".to_string(),
                     account_id: "acc-usd".to_string(),
@@ -17659,6 +17688,7 @@ pub(crate) mod tests {
                 creates: vec![],
                 updates: vec![ActivityUpdate {
                     unlink_transfer_pair_id: None,
+                    source_group_id: None,
                     split_review: None,
                     id: "cash-activity".to_string(),
                     account_id: "acc-usd".to_string(),
@@ -19551,6 +19581,7 @@ pub(crate) mod tests {
 
         let update = crate::activities::ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "transfer-out".to_string(),
             account_id: "acc-out".to_string(),
@@ -19640,6 +19671,7 @@ pub(crate) mod tests {
         let updated = activity_service
             .update_activity(ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "deposit-1".to_string(),
                 account_id: "acc-1".to_string(),
@@ -19709,6 +19741,7 @@ pub(crate) mod tests {
         activity_service
             .update_activity(crate::activities::ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "transfer-out".to_string(),
                 account_id: "acc-out".to_string(),
@@ -19780,6 +19813,7 @@ pub(crate) mod tests {
         activity_service
             .update_activity(crate::activities::ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "transfer-out".to_string(),
                 account_id: "acc-out".to_string(),
@@ -19852,6 +19886,7 @@ pub(crate) mod tests {
         activity_service
             .update_activity(crate::activities::ActivityUpdate {
                 unlink_transfer_pair_id: None,
+                source_group_id: None,
                 split_review: None,
                 id: "transfer-out".to_string(),
                 account_id: "acc-out".to_string(),
@@ -21189,6 +21224,7 @@ pub(crate) mod tests {
                 // when the deliberate changes are amount and approval only.
                 let mut update = ActivityUpdate {
                     unlink_transfer_pair_id: None,
+                    source_group_id: None,
                     split_review: None,
                     id: primary.id.clone(),
                     account_id: primary.account_id.clone(),
@@ -21309,6 +21345,7 @@ pub(crate) mod tests {
                     let before = stored_snapshot(&repository);
                     let preview = service.preview_activity_update(ActivityUpdate {
                         unlink_transfer_pair_id: None,
+                        source_group_id: None,
                         split_review: None,
                         id: primary.id.clone(),
                         account_id: primary.account_id.clone(),
@@ -21733,6 +21770,7 @@ pub(crate) mod tests {
 
         let update = ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "pair-out".to_string(),
             account_id: "acc-a".to_string(),
@@ -22394,6 +22432,127 @@ pub(crate) mod tests {
             .await
             .unwrap();
         assert!(created.errors.is_empty(), "{:?}", created.errors);
+    }
+
+    #[tokio::test]
+    async fn existing_unclassified_rows_can_be_completed_as_an_atomic_conversion_pair() {
+        let (service, repository) = conversion_fixture();
+        for (id, asset, subtype) in [
+            ("native-out", "fund-a", "UNCLASSIFIED_OUT"),
+            ("native-in", "fund-b", "UNCLASSIFIED_IN"),
+        ] {
+            let mut row = conversion_row(id, subtype, asset, dec!(25));
+            row.activity_type = "UNKNOWN".into();
+            row.source_group_id = None;
+            row.source_system = Some("CSV".into());
+            row.source_record_id = Some(format!("synthetic-source-{id}"));
+            row.needs_review = Some(true);
+            service.create_activity(row).await.unwrap();
+            // Seed an imported identity: this mock's manual-create path does
+            // not assign source_record_id. The repair must preserve it.
+            repository
+                .activities
+                .lock()
+                .unwrap()
+                .iter_mut()
+                .find(|activity| activity.id == id)
+                .unwrap()
+                .source_record_id = Some(format!("synthetic-source-{id}"));
+        }
+        let update = |id: &str, subtype: &str| -> ActivityUpdate {
+            serde_json::from_value(json!({
+                "id": id, "accountId": "acc-1", "activityType": "ADJUSTMENT",
+                "subtype": subtype, "activityDate": "2026-02-03", "currency": "USD",
+                "sourceGroupId": "synthetic-completed-conversion", "needsReview": false
+            }))
+            .unwrap()
+        };
+        let result = service
+            .bulk_mutate_activities(ActivityBulkMutationRequest {
+                creates: vec![],
+                updates: vec![
+                    update("native-out", "CONVERSION_OUT"),
+                    update("native-in", "CONVERSION_IN"),
+                ],
+                delete_ids: vec![],
+            })
+            .await
+            .unwrap();
+        assert!(result.errors.is_empty(), "{:?}", result.errors);
+        assert_eq!(repository.get_activities().unwrap().len(), 2);
+        for id in ["native-out", "native-in"] {
+            let saved = repository.get_activity(id).unwrap();
+            assert_eq!(saved.id, id);
+            assert_eq!(
+                saved.source_record_id,
+                Some(format!("synthetic-source-{id}"))
+            );
+            assert_eq!(saved.quantity, Some(dec!(25)));
+            assert_eq!(
+                saved.source_group_id.as_deref(),
+                Some("synthetic-completed-conversion")
+            );
+            assert!(!saved.needs_review);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_single_conversion_group_assignment_is_refused_without_mutating_the_row() {
+        let (service, repository) = conversion_fixture();
+        let mut row = conversion_row("ungrouped", "", "fund-a", dec!(25));
+        row.source_group_id = None;
+        row.subtype = None;
+        service.create_activity(row).await.unwrap();
+        let mut update = conversion_update("ungrouped", "acc-1");
+        update.subtype = Some("CONVERSION_OUT".into());
+        update.source_group_id = Some("new-conversion".into());
+        let result = service
+            .bulk_mutate_activities(ActivityBulkMutationRequest {
+                creates: vec![],
+                updates: vec![update],
+                delete_ids: vec![],
+            })
+            .await
+            .unwrap();
+        assert!(!result.errors.is_empty());
+        let saved = repository.get_activity("ungrouped").unwrap();
+        assert_eq!(saved.subtype, None);
+        assert_eq!(saved.source_group_id, None);
+    }
+
+    #[tokio::test]
+    async fn an_existing_conversion_cannot_be_regrouped_even_as_a_complete_pair() {
+        let (service, repository) = conversion_fixture();
+        create_conversion(&service).await;
+        let mut leaving = conversion_update("out", "acc-1");
+        leaving.source_group_id = Some("replacement".into());
+        let mut arriving = conversion_update("in", "acc-1");
+        arriving.source_group_id = Some("replacement".into());
+        let result = service
+            .bulk_mutate_activities(ActivityBulkMutationRequest {
+                creates: vec![],
+                updates: vec![leaving, arriving],
+                delete_ids: vec![],
+            })
+            .await
+            .unwrap();
+        assert!(!result.errors.is_empty());
+        assert_eq!(
+            repository
+                .get_activity("out")
+                .unwrap()
+                .source_group_id
+                .as_deref(),
+            Some("conv-1")
+        );
+        assert_eq!(
+            repository
+                .get_activity("in")
+                .unwrap()
+                .source_group_id
+                .as_deref(),
+            Some("conv-1")
+        );
     }
 
     fn conversion_update(id: &str, account_id: &str) -> ActivityUpdate {
@@ -23619,6 +23778,7 @@ pub(crate) mod tests {
     ) -> ActivityUpdate {
         ActivityUpdate {
             unlink_transfer_pair_id: None,
+            source_group_id: None,
             split_review: None,
             id: "activity-charges".to_string(),
             account_id: "acc-usd".to_string(),
