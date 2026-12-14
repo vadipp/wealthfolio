@@ -21,6 +21,7 @@ export interface ActivitySearchFilters {
 }
 
 interface BaseOptions {
+  enabled?: boolean;
   filters: ActivitySearchFilters;
   searchQuery: string;
   sorting: SortingState;
@@ -83,6 +84,7 @@ export function useActivitySearch(
 ): UseActivitySearchPaginatedResult;
 export function useActivitySearch(options: UseActivitySearchOptions): UseActivitySearchResult {
   const {
+    enabled = true,
     filters,
     searchQuery,
     sorting,
@@ -157,7 +159,7 @@ export function useActivitySearch(options: UseActivitySearchOptions): UseActivit
       const fetched = allPages.reduce((acc, page) => acc + page.data.length, 0);
       return fetched < lastPage.meta.totalRowCount ? allPages.length : undefined;
     },
-    enabled: mode === "infinite",
+    enabled: enabled && mode === "infinite",
   });
 
   // Standard query for paginated mode
@@ -179,7 +181,7 @@ export function useActivitySearch(options: UseActivitySearchOptions): UseActivit
         includeCashBalances,
       });
     },
-    enabled: mode === "paginated",
+    enabled: enabled && mode === "paginated",
   });
 
   // Memoized data for infinite mode

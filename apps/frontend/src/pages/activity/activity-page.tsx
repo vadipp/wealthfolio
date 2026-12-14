@@ -1,4 +1,4 @@
-import { getAccounts } from "@/adapters";
+import { useAccounts } from "@/hooks/use-accounts";
 import { ActionPalette, type ActionPaletteGroup } from "@/components/action-palette";
 import { SwipablePage, type SwipablePageView } from "@/components/page";
 import {
@@ -15,11 +15,9 @@ import { useIsCompactTableViewport, useIsMobileViewport } from "@/hooks/use-plat
 import { getActivityRestrictionLevel } from "@/lib/activity-restrictions";
 import { ActivityType } from "@/lib/constants";
 import { debounce } from "@/lib/debounce";
-import { QueryKeys } from "@/lib/query-keys";
 import { Account, AccountScope, ActivityDetails } from "@/lib/types";
 import { formatDateISO } from "@/lib/utils";
 import { AlternativeAssetQuickAddModal } from "@/pages/asset/alternative-assets";
-import { useQuery } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
 import { Button, Icons, Page, PageContent, PageHeader, buttonVariants } from "@wealthfolio/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -372,10 +370,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
     [debouncedUpdateSearch, hasActivityUrlFilters, materializeInvestmentFilters, setSearchInput],
   );
 
-  const { data: accounts = [] } = useQuery<Account[], Error>({
-    queryKey: [QueryKeys.ACCOUNTS],
-    queryFn: () => getAccounts(),
-  });
+  const { accounts } = useAccounts({ filterActive: false });
   const isDatagridView = viewMode === "datagrid";
   const shouldUseDatagridView = isDatagridView && !isCompactTableViewport;
 
@@ -488,6 +483,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
   // Infinite scroll search for table view
   const infiniteSearch = useActivitySearch({
     mode: "infinite",
+    enabled: !shouldUseDatagridView,
     filters: {
       accountIds: effectiveInvestmentAccountIds,
       activityTypes: effectiveActivityTypes,
@@ -505,6 +501,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
   // Paginated search for datagrid view
   const paginatedSearch = useActivitySearch({
     mode: "paginated",
+    enabled: shouldUseDatagridView,
     filters: {
       accountIds: effectiveInvestmentAccountIds,
       activityTypes: effectiveActivityTypes,
@@ -934,7 +931,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
             activity: open ? prev.activity : null,
           }))
         }
-        onComplete={infiniteSearch.refetch}
+        onComplete={shouldUseDatagridView ? paginatedSearch.refetch : infiniteSearch.refetch}
       />
     </>
   );

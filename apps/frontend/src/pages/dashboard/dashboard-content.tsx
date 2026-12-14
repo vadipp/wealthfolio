@@ -327,6 +327,7 @@ export function DashboardContent({
                 isAllTime={isAllTime}
                 currentAccountValuations={portfolioCurrentValuation?.accounts}
                 isLoadingCurrentValuations={isCurrentValuationLoading}
+                deferPerformance={isPortfolioPerformanceLoading}
               />
             </div>
             <div className="space-y-6">

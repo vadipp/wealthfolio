@@ -427,12 +427,14 @@ export const AccountsSummary = React.memo(
     isAllTime,
     currentAccountValuations: currentAccountValuationsProp,
     isLoadingCurrentValuations: isLoadingCurrentValuationsProp,
+    deferPerformance = false,
   }: {
     accountIds?: string[];
     dateRange?: DateRange;
     isAllTime?: boolean;
     currentAccountValuations?: CurrentAccountValuation[];
     isLoadingCurrentValuations?: boolean;
+    deferPerformance?: boolean;
   }) => {
     const { t } = useTranslation();
     const { accountsGrouped, setAccountsGrouped, settings } = useSettingsContext();
@@ -458,7 +460,8 @@ export const AccountsSummary = React.memo(
 
     const accountIds = useMemo(() => accounts?.map((acc) => acc.id) ?? [], [accounts]);
 
-    const shouldFetchCurrentValuations = currentAccountValuationsProp === undefined;
+    const shouldFetchCurrentValuations =
+      currentAccountValuationsProp === undefined && !isLoadingCurrentValuationsProp;
     const {
       currentAccountValuations: fetchedCurrentAccountValuations,
       isLoading: isLoadingFetchedCurrentValuations,
@@ -468,7 +471,7 @@ export const AccountsSummary = React.memo(
     const currentAccountValuations =
       currentAccountValuationsProp ?? fetchedCurrentAccountValuations;
     const isLoadingCurrentValuations =
-      isLoadingCurrentValuationsProp ?? isLoadingFetchedCurrentValuations;
+      isLoadingCurrentValuationsProp || isLoadingFetchedCurrentValuations;
 
     const startDate =
       !isAllTime && dateRange?.from ? format(dateRange.from, "yyyy-MM-dd") : undefined;
@@ -482,7 +485,7 @@ export const AccountsSummary = React.memo(
 
     const {
       data: performanceSummaries,
-      isLoading: isLoadingPerformanceQueries,
+      isLoading: isFetchingInitialPerformance,
       isError: isPerformanceError,
       error: performanceError,
     } = useQuery({
@@ -495,11 +498,16 @@ export const AccountsSummary = React.memo(
       ],
       queryFn: () =>
         calculatePerformanceSummaries(performanceScopes, startDate, endDate, "dashboard"),
-      enabled: shouldFetchPerformance,
+      // The batch reads history per scope. Give the portfolio total priority on first load.
+      enabled: shouldFetchPerformance && !deferPerformance,
       placeholderData: keepPreviousData,
       staleTime: 30 * 1000,
       retry: 1,
     });
+
+    const isLoadingPerformanceQueries =
+      isFetchingInitialPerformance ||
+      (shouldFetchPerformance && deferPerformance && !performanceSummaries);
 
     const combinedAccountViews = useMemo((): AccountSummaryDisplayData[] => {
       if (!accounts || accounts.length === 0) return [];

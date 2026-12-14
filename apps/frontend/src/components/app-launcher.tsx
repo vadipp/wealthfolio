@@ -93,13 +93,17 @@ export function AppLauncher() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const securitySearch = useLauncherSecuritySearch(open, search);
-  const { assets, isLoading: isAssetsLoading, isError: isAssetsError } = useAssets();
+  const {
+    assets,
+    isLoading: isAssetsLoading,
+    isError: isAssetsError,
+  } = useAssets({ enabled: open });
   const navigation = useNavigation();
   const { isEnabled: spendingEnabled } = useSpendingSettings();
   const { accounts, isLoading: isAccountsLoading } = useAccounts();
   const { holdings, isLoading: isHoldingsLoading } = useHoldings(
     { type: "all" },
-    { includeClosed: true },
+    { includeClosed: true, enabled: open },
   );
   const { isBalanceHidden, toggleBalanceVisibility } = useBalancePrivacy();
   const { updateSettings } = useSettingsContext();

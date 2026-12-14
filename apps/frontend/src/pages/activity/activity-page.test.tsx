@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import ActivityPage from "./activity-page";
 
-const mocks = vi.hoisted(() => ({ searches: [] as string[] }));
+const mocks = vi.hoisted(() => ({ searches: [] as string[], modes: new Set<string>() }));
 
 vi.mock("@/adapters", () => ({ getAccounts: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/features/spending/hooks/use-spending-settings", () => ({
@@ -47,7 +47,16 @@ vi.mock("./hooks/use-activity-action-dialogs", () => ({
 }));
 // The list's search, as the query it is asked for.
 vi.mock("./hooks/use-activity-search", () => ({
-  useActivitySearch: ({ searchQuery }: { searchQuery: string }) => {
+  useActivitySearch: ({
+    searchQuery,
+    mode,
+    enabled = true,
+  }: {
+    searchQuery: string;
+    mode: string;
+    enabled?: boolean;
+  }) => {
+    if (enabled) mocks.modes.add(mode);
     mocks.searches.push(searchQuery);
     return { data: [], isFetching: false, isLoading: false, totalRowCount: 0 };
   },
@@ -73,6 +82,18 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
   mocks.searches = [];
+  mocks.modes.clear();
+});
+
+it("only requests the visible activity table", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <ActivityPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect([...mocks.modes]).toEqual(["infinite"]);
 });
 
 it("searches for what was typed just before its phone screen was hidden", () => {

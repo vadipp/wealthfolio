@@ -261,6 +261,8 @@ function renderAccountsSummary({
   performanceByAccountId = {},
   performanceByScopeKey = {},
   isPerformanceLoading = false,
+  parentLoading,
+  deferPerformance,
 }: {
   accountIds?: string[];
   accounts: Account[];
@@ -269,6 +271,8 @@ function renderAccountsSummary({
   performanceByAccountId?: Record<string, PerformanceFixture>;
   performanceByScopeKey?: Record<string, PerformanceFixture>;
   isPerformanceLoading?: boolean;
+  parentLoading?: boolean;
+  deferPerformance?: boolean;
 }) {
   mockUseSettingsContext.mockReturnValue({
     settings: mockSettings,
@@ -359,7 +363,12 @@ function renderAccountsSummary({
 
   return render(
     <MemoryRouter>
-      <AccountsSummary accountIds={accountIds} />
+      <AccountsSummary
+        isAllTime={deferPerformance !== undefined}
+        accountIds={accountIds}
+        isLoadingCurrentValuations={parentLoading}
+        deferPerformance={deferPerformance}
+      />
     </MemoryRouter>,
   );
 }
@@ -379,6 +388,40 @@ function getLastPerformanceQueryPlaceholderData(): unknown {
 describe("AccountsSummary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("keeps the account batch idle until portfolio performance settles", () => {
+    const { rerender } = renderAccountsSummary({
+      accounts: [createAccount({ id: "included", name: "Included" })],
+      valuations: [createValuation({ accountId: "included", totalValue: 10 })],
+      deferPerformance: true,
+    });
+    expect(mockUseQuery.mock.calls.at(-1)?.[0].enabled).toBe(false);
+    rerender(
+      <MemoryRouter>
+        <AccountsSummary isAllTime deferPerformance={false} />
+      </MemoryRouter>,
+    );
+    expect(mockUseQuery.mock.calls.at(-1)?.[0].enabled).toBe(true);
+  });
+
+  it("waits for the parent valuation before starting a fallback read", () => {
+    const { rerender } = renderAccountsSummary({
+      accounts: [createAccount({ id: "included", name: "Included" })],
+      valuations: [],
+      parentLoading: true,
+    });
+    expect(mockUseCurrentAccountValuations).toHaveBeenLastCalledWith(["included"], {
+      enabled: false,
+    });
+    rerender(
+      <MemoryRouter>
+        <AccountsSummary isLoadingCurrentValuations={false} />
+      </MemoryRouter>,
+    );
+    expect(mockUseCurrentAccountValuations).toHaveBeenLastCalledWith(["included"], {
+      enabled: true,
+    });
   });
 
   it("keeps a group total unavailable while retaining complete local balances", async () => {
