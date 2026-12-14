@@ -26,6 +26,30 @@ with a React frontend, Tauri desktop/mobile runtime, and Axum web server.
   clear and concise; identify what is reused, added, and deferred, and list
   unresolved questions only when they need an answer.
 
+## Investigation and maintenance discipline
+
+Reproduce the reported number or slow interaction before assigning a cause.
+Trace every affected consumer, including account headers and metric cards, and
+both runtime paths. Distinguish recorded units, event classification, dated
+prices, current lot basis and historical return completeness; an unavailable
+metric does not by itself establish missing source records.
+
+Before a long integration rehearsal, check API collection encoding, complete
+update semantics, server-assigned IDs and actual DTO field names on a small
+synthetic dataset. Test the verifier's rejection cases as well as acceptance.
+Compare protected persisted fields separately from derived prices and normal
+configured-provider refreshes. Canonicalize only documented unordered sets;
+preserve ordered arrays, exact decimals and owner edits.
+
+Measure browser work, API latency/payload size and server computation separately
+when investigating performance. Test network hypotheses against controlled
+routes with the same hostname/TLS checks and equivalent cache/data conditions.
+Reuse existing maintenance locks, recovery markers and bounded workers; after an
+interruption establish committed state and server quiescence before resuming
+verification. Never replay financial writes merely because final readback failed.
+Use fixed-label diagnostics, budget staging/backup duplication, remove disposable
+artifacts after verification, and keep a concise dated continuation checkpoint.
+
 ## Architecture boundaries for fixes and refactors
 
 Before implementation, trace the affected execution path and identify whether
