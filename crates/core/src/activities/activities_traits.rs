@@ -81,13 +81,15 @@ pub trait ActivityRepositoryTrait: Send + Sync {
     ) -> Result<Vec<Activity>> {
         self.get_activities_by_account_ids_including_archived(account_ids)
     }
-    /// Calculation facts for opaque transfer groups, with the same projection
-    /// contract as `get_accounting_activities_by_account_ids`.
-    fn get_accounting_activities_by_source_group_ids(
-        &self,
-        group_ids: &[String],
-    ) -> Result<Vec<Activity>> {
-        self.get_activities_by_source_group_ids(group_ids)
+    /// Distinct accounts in these transfer groups, including archived partners.
+    /// The caller loads calculation facts only for newly discovered accounts.
+    fn get_account_ids_by_source_group_ids(&self, group_ids: &[String]) -> Result<Vec<String>> {
+        let ids: HashSet<_> = self
+            .get_activities_by_source_group_ids(group_ids)?
+            .into_iter()
+            .map(|activity| activity.account_id)
+            .collect();
+        Ok(ids.into_iter().collect())
     }
     /// All activity facts for consistency checks, archived accounts included.
     /// Preserve typed fields, order and explicit external-transfer flags; notes

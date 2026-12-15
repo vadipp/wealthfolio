@@ -52,9 +52,16 @@ use num_traits::Zero;
 use sha2::{Digest, Sha256};
 use wealthfolio_spending::cash_activities::model::CashFlowBucket;
 
+// An ASCII JSON key can also be spelled with Unicode escapes. Leave those
+// rows and all potential matches to serde, including duplicate or invalid keys.
+fn may_have_transfer_flag(raw: &str) -> bool {
+    raw.contains(r"\u") || (raw.contains(r#""flow""#) && raw.contains(r#""is_external""#))
+}
+
 // The cursor releases each source row before reading the next. Keep only the
 // metadata accounting uses, with Activity's existing JSON parsing semantics.
-fn accounting_activity(row: ActivityDB) -> Activity {
+fn accounting_activity(mut row: ActivityDB) -> Activity {
+    row.metadata = row.metadata.filter(|raw| may_have_transfer_flag(raw));
     let mut activity = Activity::from(row);
     activity.metadata = activity
         .explicit_external_transfer()
@@ -1897,23 +1904,16 @@ impl ActivityRepositoryTrait for ActivityRepository {
             .map_err(Into::into)
     }
 
-    fn get_accounting_activities_by_source_group_ids(
-        &self,
-        group_ids: &[String],
-    ) -> Result<Vec<Activity>> {
+    fn get_account_ids_by_source_group_ids(&self, group_ids: &[String]) -> Result<Vec<String>> {
         if group_ids.is_empty() {
             return Ok(Vec::new());
         }
         let mut conn = get_connection(&self.pool)?;
-        let rows = activities::table
+        activities::table
             .filter(activities::source_group_id.eq_any(group_ids))
-            .select(crate::activities::calculation_columns!(
-                activities::metadata
-            ))
-            .load_iter::<ActivityDB, diesel::connection::DefaultLoadingMode>(&mut conn)
-            .map_err(StorageError::from)?;
-        rows.map(|row| row.map(accounting_activity))
-            .collect::<std::result::Result<Vec<_>, _>>()
+            .select(activities::account_id)
+            .distinct()
+            .load(&mut conn)
             .map_err(StorageError::from)
             .map_err(Into::into)
     }
@@ -3609,6 +3609,18 @@ mod tests {
         insert_account_with_archived(conn, account_id, false);
     }
 
+    #[test]
+    fn accounting_skips_decoding_unrelated_provenance() {
+        let evidence = "synthetic evidence".repeat(4096);
+        for raw in [
+            serde_json::json!({"source": evidence}).to_string(),
+            serde_json::json!({"flow": {"source": evidence}}).to_string(),
+            serde_json::json!({"is_external": true, "source": evidence}).to_string(),
+        ] {
+            assert!(!may_have_transfer_flag(&raw));
+        }
+    }
+
     #[tokio::test]
     async fn accounting_reads_preserve_economics_and_flow_without_materializing_provenance() {
         let (pool, writer, _dir) = setup_db();
@@ -3628,6 +3640,9 @@ mod tests {
             Some("null".into()),
             Some(r#"{"flow":{"is_external":true},"flow":{"is_external":false}}"#.into()),
             Some(r#"{"flow":{"is_external":false,"is_external":true}}"#.into()),
+            Some(r#"{"fl\u006fw":{"is_external":true}}"#.into()),
+            Some(r#"{"flow":{"is_\u0065xternal":false}}"#.into()),
+            Some(r#"{"flow":{"is_external":true}} trailing"#.into()),
             Some(r#"{"flow":true}"#.into()),
             Some(r#"{"flow":{"is_external":[]}}"#.into()),
             None,
@@ -3676,8 +3691,6 @@ mod tests {
         assert_eq!(full.len(), expected_count);
         for slim in [
             repo.get_accounting_activities_by_account_ids(&ids).unwrap(),
-            repo.get_accounting_activities_by_source_group_ids(&["synthetic-group".into()])
-                .unwrap(),
             repo.get_activity_check_facts().unwrap(),
         ] {
             assert_eq!(
@@ -3713,8 +3726,17 @@ mod tests {
             .get_accounting_activities_by_account_ids(&[])
             .unwrap()
             .is_empty());
+        let mut partners = repo
+            .get_account_ids_by_source_group_ids(&["synthetic-group".into(), "unknown".into()])
+            .unwrap();
+        partners.sort();
+        assert_eq!(partners, ["active", "archived"]);
         assert!(repo
-            .get_accounting_activities_by_source_group_ids(&[])
+            .get_account_ids_by_source_group_ids(&["unknown".into()])
+            .unwrap()
+            .is_empty());
+        assert!(repo
+            .get_account_ids_by_source_group_ids(&[])
             .unwrap()
             .is_empty());
         let full_checks = repo.get_activities_including_archived_accounts().unwrap();

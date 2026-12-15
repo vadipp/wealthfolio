@@ -61,12 +61,10 @@ impl FactSources {
             if new_groups.is_empty() {
                 break;
             }
-            let partners = self
+            let new_accounts: Vec<String> = self
                 .activities
-                .get_accounting_activities_by_source_group_ids(&new_groups)?;
-            let new_accounts: Vec<String> = partners
-                .iter()
-                .map(|a| a.account_id.clone())
+                .get_account_ids_by_source_group_ids(&new_groups)?
+                .into_iter()
                 .filter(|id| closure.insert(id.clone()))
                 .collect();
             if new_accounts.is_empty() {
